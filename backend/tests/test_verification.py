@@ -660,3 +660,192 @@ def test_evaluation_runner_pending_and_metrics_calculation() -> None:
     assert hyb_method["precision"] == 1.0
     assert hyb_method["recall"] == 1.0
     assert hyb_method["f1"] == 1.0
+
+
+def test_regression_sentence_final_integers_decimals_and_versions() -> None:
+    # Sentence-final integer followed by period must be extracted
+    vac = verify_pair(
+        "The total number of vacancies notified is 350.",
+        "மொத்த காலிப் பணியிடங்களின் எண்ணிக்கை 450 ஆகும்.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(vac)
+    assert len(vac) == 1
+    assert vac[0]["type"] == "NUMBER_MISMATCH"
+    assert vac[0]["source_value"] == "350"
+    assert vac[0]["target_value"] == "450"
+
+    # Equivalent sentence-final grouped integer
+    assert (
+        verify_pair(
+            "Total seats allotted: 1,500.",
+            "மொத்த இடங்கள் 1,500.",
+            "en",
+            "ta",
+        )
+        == []
+    )
+
+    # Decimal number followed by period
+    dec = verify_pair(
+        "Minimum CGPA is 6.5.",
+        "குறைந்தபட்ச மதிப்பெண் 7.5.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(dec)
+    assert len(dec) == 1
+    assert dec[0]["type"] == "NUMBER_MISMATCH"
+    assert dec[0]["source_value"] == "6.5"
+    assert dec[0]["target_value"] == "7.5"
+
+    # Version-like strings must not be split into decimal 2.1 vs 0
+    assert (
+        verify_pair(
+            "Portal v2.1.0 is active.",
+            "போர்டல் 2.1.0 செயல்பாட்டில் உள்ளது.",
+            "en",
+            "ta",
+        )
+        == []
+    )
+
+    # Masked date and currency must still never duplicate into bare numbers
+    combo = verify_pair(
+        "Grant is Rs. 50,000 before January 31, 2027.",
+        "உதவித்தொகை ரூ. 50,000 மற்றும் கடைசி நாள் ஜனவரி 31, 2027.",
+        "en",
+        "ta",
+    )
+    assert combo == []
+
+
+def test_regression_age_substring_and_bounded_intervening_context() -> None:
+    # "dosage" must not match "age"
+    dosage = verify_pair(
+        "Paediatric liquid dosage is 500 ml.",
+        "குழந்தைகளுக்கான மருந்து அளவு 250 மில்லி ஆகும்.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(dosage)
+    assert len(dosage) == 1
+    assert dosage[0]["type"] == "NUMBER_MISMATCH"
+    assert dosage[0]["source_value"] == "500 ml"
+    assert dosage[0]["target_value"] == "250 ml"
+
+    # "Page" must not match "age"
+    page = verify_pair(
+        "See Page 12.",
+        "பக்கம் 15 பார்க்கவும்.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(page)
+    assert len(page) == 1
+    assert page[0]["type"] == "NUMBER_MISMATCH"
+
+    # Bounded intervening phrase between age limit and value
+    age_diff = verify_pair(
+        "The upper age limit for applicants is 28 years.",
+        "அதிகபட்ச வயது வரம்பு 32 வயது ஆகும்.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(age_diff)
+    assert len(age_diff) == 1
+    assert age_diff[0]["type"] == "NUMBER_MISMATCH"
+    assert age_diff[0]["source_value"] == "28 years (age)"
+    assert age_diff[0]["target_value"] == "32 years (age)"
+
+    # Bounded intervening phrase in age range (equivalent)
+    assert (
+        verify_pair(
+            "Age limit for general candidates is between 18 and 30 years.",
+            "பொதுப் பிரிவு விண்ணப்பதாரர்களுக்கான வயது வரம்பு 18 முதல் 30 வயது வரை.",
+            "en",
+            "ta",
+        )
+        == []
+    )
+
+    # Slash token in intervening phrase + Tamil ஆண்டுகள்
+    assert (
+        verify_pair(
+            "Age limit for SC/ST candidates is 35 years.",
+            "எஸ்சி/எஸ்டி விண்ணப்பதாரர்களுக்கான வயது வரம்பு 35 ஆண்டுகள்.",
+            "en",
+            "ta",
+        )
+        == []
+    )
+
+    # Cross-clause boundary protection: "5 years" after comma must NOT become age
+    cross_clause = verify_pair(
+        "Minimum age is 18, and applicants need 5 years of experience.",
+        "குறைந்தபட்ச வயது 18, மற்றும் விண்ணப்பதாரர்களுக்கு 3 ஆண்டுகள் அனுபவம் தேவை.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(cross_clause)
+    assert len(cross_clause) == 1
+    assert cross_clause[0]["type"] == "REVIEW_REQUIRED"
+
+
+def test_regression_tamil_clock_time_vs_duration_handling() -> None:
+    # Unambiguous meridiem clock-time window (EN AM/PM == TA காலை/இரவு மணி)
+    assert (
+        verify_pair(
+            "Library reading rooms remain open from 9 AM to 8 PM on weekdays.",
+            "நூலக வாசிப்பு அறைகள் வார நாட்களில் காலை 9 மணி முதல் இரவு 8 மணி வரை திறந்திருக்கும்.",
+            "en",
+            "ta",
+        )
+        == []
+    )
+
+    # Explicit Tamil duration ("மணி நேரம்") == English hours
+    assert (
+        verify_pair(
+            "Processing takes 2 hours.",
+            "செயலாக்கம் 2 மணி நேரம் ஆகும்.",
+            "en",
+            "ta",
+        )
+        == []
+    )
+
+    # Conflicting meridiem / clock time -> NUMBER_MISMATCH
+    clock_diff = verify_pair(
+        "Office opens at 9 AM.",
+        "அலுவலகம் இரவு 9 மணிக்கு திறக்கும்.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(clock_diff)
+    assert len(clock_diff) == 1
+    assert clock_diff[0]["type"] == "NUMBER_MISMATCH"
+    assert clock_diff[0]["source_value"] == "09:00"
+    assert clock_diff[0]["target_value"] == "21:00"
+
+    # Bare Tamil "மணி" without duration or meridiem cue -> conservative REVIEW_REQUIRED
+    bare_clock = verify_pair(
+        "Meeting begins at 9 AM.",
+        "கூட்டம் 9 மணிக்கு தொடங்கும்.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(bare_clock)
+    assert len(bare_clock) == 1
+    assert bare_clock[0]["type"] == "REVIEW_REQUIRED"
+
+    bare_vs_hours = verify_pair(
+        "Duration is 3 hours.",
+        "நேரம் 3 மணிக்கு.",
+        "en",
+        "ta",
+    )
+    assert_valid_findings_schema(bare_vs_hours)
+    assert len(bare_vs_hours) == 1
+    assert bare_vs_hours[0]["type"] == "REVIEW_REQUIRED"

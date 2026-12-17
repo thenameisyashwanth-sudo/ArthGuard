@@ -422,7 +422,7 @@ def run_standalone_evaluation(
             },
         },
         "limitations": [
-            "All 120 cases are synthetic examples authored for evaluation; none represent official government notices.",
+            f"All {len(cases)} cases are synthetic examples authored for evaluation; none represent official government notices.",
             "Tamil examples carry bilingual_review_status='pending_manual_tamil_review' until independent human validation.",
             "Standalone evaluation assumes matched clause pairs and does not measure upstream Param 2 alignment errors.",
         ],

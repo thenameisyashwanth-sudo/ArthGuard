@@ -1,4 +1,4 @@
-"""General numerical verification (percentages, ages, durations, units, counts).
+"""General numerical verification (percentages, ages, durations, clock times, units, counts).
 
 Operates strictly outside already-recognized currency and date spans to prevent
 duplicate numerical findings.
@@ -17,6 +17,7 @@ from .normalize import (
 )
 
 _NUM_TOKEN = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+_NUM_TRAIL_GUARD = r"(?!(?:\.\d|\d|,\d))"
 
 _LEADING_LIST_MARKER_RE = re.compile(r"^\s*(?:\(?\d{1,2}\)|\d{1,2}\.)\s+")
 
@@ -26,20 +27,33 @@ _PERCENT_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Age expressions: "age 18", "18 years of age", "18 years old", "18 வயது", "வயது 18"
+# Age expressions: bounded pre-numeric context without crossing punctuation/digits
+_EN_AGE_CUE = r"\b(?:(?:upper|lower|minimum|maximum|min\.?|max\.?)\s+)?age(?:\s+limit)?\b"
+_TA_AGE_CUE = r"(?<![\u0B80-\u0BFF])(?:குறைந்தபட்ச|அதிகபட்ச)?\s*வயது(?:\s*வரம்பு)?"
+_INTERVENING_WORDS = r"(?:\s+[A-Za-z\u0B80-\u0BFF'/-]+){0,4}"
+_AGE_TRAIL_UNIT = r"(?:\s*(?:years?(?:\s+(?:of\s+age|old))?|yrs?(?:\s+old)?|வயது(?:\s*வரை)?|ஆண்டுகள்|வருடங்கள்))?"
+_NON_AGE_UNIT_GUARD = (
+    r"(?!\s*(?:%|per\s*cent|percent|சதவீதம்|சதவிகிதம்|"
+    r"ml|mg|kg|km|cm|mm|g|m|l|rs\.?|inr|usd|rupees?|ரூ\.?|ரூபாய்|"
+    r"மில்லி|கிலோ|கிலோமீட்டர்|மீட்டர்|லிட்டர்))"
+)
+
 _AGE_AFTER_RE = re.compile(
-    rf"(?<![0-9.])(?P<num>{_NUM_TOKEN})\s*(?:years?\s+(?:of\s+age|old)|yrs?\s+old|வயது)",
+    rf"(?<![0-9.])(?P<num>{_NUM_TOKEN})\s*(?:years?\s+(?:of\s+age|old)|yrs?\s+old|வயது(?:\s*வரை)?)",
     re.IGNORECASE,
 )
 _AGE_BEFORE_RE = re.compile(
-    rf"(?:age(?:\s+limit)?(?:\s+of)?|வயது(?:\s*வரம்பு)?)\s*(?:is|of|:|-)?\s*(?P<num>{_NUM_TOKEN})(?![0-9.])",
+    rf"(?:{_EN_AGE_CUE}|{_TA_AGE_CUE})"
+    rf"{_INTERVENING_WORDS}\s*(?:is|are|of|for|:|-|ஆகும்|வரை)?\s*"
+    rf"(?P<num>{_NUM_TOKEN}){_NUM_TRAIL_GUARD}{_NON_AGE_UNIT_GUARD}{_AGE_TRAIL_UNIT}",
     re.IGNORECASE,
 )
 _AGE_RANGE_RE = re.compile(
     rf"(?:"
-    rf"(?:age(?:\s+limit)?(?:\s+(?:is|of|between))?|வயது(?:\s*வரம்பு)?)\s*:?\s*(?:between\s+)?"
+    rf"(?:{_EN_AGE_CUE}|{_TA_AGE_CUE})"
+    rf"{_INTERVENING_WORDS}\s*(?:is|are|of|for|:|-|between)?\s*(?:between\s+)?"
     rf"(?P<n1>{_NUM_TOKEN})\s*(?:to|and|-|–|முதல்)\s*(?P<n2>{_NUM_TOKEN})"
-    rf"\s*(?:years?(?:\s+(?:of\s+age|old))?|yrs?(?:\s+old)?|வயது(?:\s*வரை)?|ஆண்டுகள்)?"
+    rf"\s*(?:years?(?:\s+(?:of\s+age|old))?|yrs?(?:\s+old)?|வயது(?:\s*வரை)?|ஆண்டுகள்|வருடங்கள்)?"
     rf"|"
     rf"(?P<n1b>{_NUM_TOKEN})\s*(?:to|and|-|–|முதல்)\s*(?P<n2b>{_NUM_TOKEN})"
     rf"\s*(?:years?\s+(?:of\s+age|old)|yrs?\s+old|வயது(?:\s*வரை)?)"
@@ -47,14 +61,33 @@ _AGE_RANGE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Deterministic duration & physical units: (unit_family, canonical_unit, multiplier)
+# Clock-time expressions (English AM/PM and Tamil meridiem + மணி; bare மணி is ambiguous)
+_EN_CLOCK_RE = re.compile(
+    r"\b(?P<hour>1[0-2]|0?[1-9])(?::(?P<minute>[0-5]\d))?\s*(?P<mer>a\.?m\.?|p\.?m\.?)(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+_TA_MERIDIEM_CLOCK_RE = re.compile(
+    r"(?<![\u0B80-\u0BFF])(?P<mer>காலை|அதிகாலை|முற்பகல்|மதியம்|பிற்பகல்|மாலை|இரவு|நள்ளிரவு)\s+"
+    r"(?P<hour>1[0-2]|0?[1-9])(?:[.:](?P<minute>[0-5]\d))?\s*"
+    r"மணி(?!\s*நேர)(?:க்கு|க்கும்|யிலேயே|யில்)?(?![\u0B80-\u0BFF])"
+)
+
+_TA_DURATION_MANI_RE = re.compile(
+    rf"(?<![0-9.])(?P<num>{_NUM_TOKEN})\s*மணி\s*நேர(?:ம்|த்தில்|த்திற்கு|த்திற்குள்|மாக|த்துக்கும்)?(?![\u0B80-\u0BFF])"
+)
+
+_TA_BARE_MANI_RE = re.compile(
+    rf"(?<![0-9.])(?P<num>{_NUM_TOKEN})(?:[.:](?P<minute>[0-5]\d))?\s*மணி(?:க்கு|க்கும்|யில்)?(?![\u0B80-\u0BFF])"
+)
+
+# Deterministic duration & physical units (note: bare Tamil "மணி" removed; handled safely above)
 _UNIT_SPECS: dict[str, tuple[str, str, float]] = {
     # Duration (weeks <-> days, hours <-> days; keep months & years separate from days)
     "hour": ("duration_hd", "hours", 1.0),
     "hours": ("duration_hd", "hours", 1.0),
     "hr": ("duration_hd", "hours", 1.0),
     "hrs": ("duration_hd", "hours", 1.0),
-    "மணி": ("duration_hd", "hours", 1.0),
     "மணிநேரம்": ("duration_hd", "hours", 1.0),
     "day": ("duration_dw", "days", 1.0),
     "days": ("duration_dw", "days", 1.0),
@@ -136,7 +169,7 @@ _COUNT_MULT_MAP: dict[str, float] = {
 }
 _COUNT_MULT_ALT = "|".join(re.escape(k) for k in _COUNT_MULT_MAP)
 _BARE_NUM_RE = re.compile(
-    rf"(?<![0-9.])(?P<num>{_NUM_TOKEN})(?:\s*(?P<mult>{_COUNT_MULT_ALT}))?(?![0-9.])",
+    rf"(?<![A-Za-z0-9.])(?P<num>{_NUM_TOKEN})(?:\s*(?P<mult>{_COUNT_MULT_ALT}))?{_NUM_TRAIL_GUARD}",
     re.IGNORECASE,
 )
 
@@ -145,18 +178,56 @@ _BARE_NUM_RE = re.compile(
 class NumberMention:
     raw: str
     value: float
-    family: str  # percent | age | duration_* | length | mass | volume | count
+    family: str  # percent | age | clock_time | ambiguous_time | duration_* | length | mass | volume | count
     unit_label: str
     start: int
     end: int
+    is_ambiguous: bool = False
 
     def canonical_label(self) -> str:
+        if self.family == "clock_time":
+            mins = int(round(self.value))
+            return f"{mins // 60:02d}:{mins % 60:02d}"
+        if self.family == "ambiguous_time":
+            return f"ambiguous_time:{self.raw}"
         num_str = format_canonical_number(self.value)
         if self.unit_label == "%":
             return f"{num_str}%"
         if self.unit_label:
             return f"{num_str} {self.unit_label}"
         return num_str
+
+
+def _to_24h_minutes_en(hour: int, minute: int, meridiem: str) -> int:
+    is_pm = meridiem.lower().startswith("p")
+    h24 = (hour % 12) + (12 if is_pm else 0)
+    return h24 * 60 + minute
+
+
+def _to_24h_minutes_ta(hour: int, minute: int, meridiem: str) -> int | None:
+    """Convert unambiguous Tamil meridiem clock time to minutes since midnight."""
+    if meridiem in {"காலை", "அதிகாலை", "முற்பகல்"}:
+        h24 = 0 if hour == 12 else hour
+        return h24 * 60 + minute
+    if meridiem == "மதியம்":
+        if hour == 12:
+            return 12 * 60 + minute
+        if 1 <= hour <= 4:
+            return (hour + 12) * 60 + minute
+        return None
+    if meridiem in {"பிற்பகல்", "மாலை"}:
+        h24 = 12 if hour == 12 else hour + 12
+        return h24 * 60 + minute
+    if meridiem == "இரவு":
+        if 6 <= hour <= 11:
+            return (hour + 12) * 60 + minute
+        if hour == 12 or 1 <= hour <= 4:
+            # இரவு 12/1-4 can mean midnight/late night; mark ambiguous if edge
+            return None
+        return None
+    if meridiem == "நள்ளிரவு" and hour == 12:
+        return minute
+    return None
 
 
 def extract_numbers(
@@ -239,7 +310,81 @@ def extract_numbers(
                     )
                 )
 
-    # 3. Deterministic measurement / duration units
+    # 3. Tamil explicit hours duration ("மணி நேரம்") before clock-time checks
+    for m in _TA_DURATION_MANI_RE.finditer(masked):
+        val = parse_numeric_token(m.group("num"))
+        if val is not None:
+            add_if_free(
+                NumberMention(
+                    raw=m.group(0).strip(),
+                    value=val,
+                    family="duration_hd",
+                    unit_label="hours",
+                    start=m.start(),
+                    end=m.end(),
+                )
+            )
+
+    # 4. Clock-time expressions (EN AM/PM, TA explicit meridiem, and ambiguous bare மணி)
+    for m in _EN_CLOCK_RE.finditer(masked):
+        hour = int(m.group("hour"))
+        minute = int(m.group("minute") or 0)
+        mins = _to_24h_minutes_en(hour, minute, m.group("mer"))
+        add_if_free(
+            NumberMention(
+                raw=m.group(0).strip(),
+                value=float(mins),
+                family="clock_time",
+                unit_label="",
+                start=m.start(),
+                end=m.end(),
+            )
+        )
+
+    for m in _TA_MERIDIEM_CLOCK_RE.finditer(masked):
+        hour = int(m.group("hour"))
+        minute = int(m.group("minute") or 0)
+        mins = _to_24h_minutes_ta(hour, minute, m.group("mer"))
+        if mins is not None:
+            add_if_free(
+                NumberMention(
+                    raw=m.group(0).strip(),
+                    value=float(mins),
+                    family="clock_time",
+                    unit_label="",
+                    start=m.start(),
+                    end=m.end(),
+                )
+            )
+        else:
+            add_if_free(
+                NumberMention(
+                    raw=m.group(0).strip(),
+                    value=float(hour * 60 + minute),
+                    family="ambiguous_time",
+                    unit_label="",
+                    start=m.start(),
+                    end=m.end(),
+                    is_ambiguous=True,
+                )
+            )
+
+    for m in _TA_BARE_MANI_RE.finditer(masked):
+        val = parse_numeric_token(m.group("num"))
+        if val is not None:
+            add_if_free(
+                NumberMention(
+                    raw=m.group(0).strip(),
+                    value=val,
+                    family="ambiguous_time",
+                    unit_label="",
+                    start=m.start(),
+                    end=m.end(),
+                    is_ambiguous=True,
+                )
+            )
+
+    # 5. Deterministic measurement / duration units
     for m in _UNIT_NUM_RE.finditer(masked):
         val = parse_numeric_token(m.group("num"))
         spec = _UNIT_SPECS.get(m.group("unit").lower())
@@ -256,7 +401,7 @@ def extract_numbers(
                 )
             )
 
-    # 4. Remaining bare numbers / scaled counts
+    # 6. Remaining bare numbers / scaled counts
     for m in _BARE_NUM_RE.finditer(masked):
         val = parse_numeric_token(m.group("num"))
         if val is None:
@@ -285,6 +430,21 @@ def compare_numbers(
     """Compare non-currency, non-date numbers conservatively."""
     if not source_numbers and not target_numbers:
         return []
+
+    if any(n.is_ambiguous for n in source_numbers + target_numbers):
+        return [
+            {
+                "type": "REVIEW_REQUIRED",
+                "severity": "info",
+                "source_value": "; ".join(n.canonical_label() for n in source_numbers) or None,
+                "target_value": "; ".join(n.canonical_label() for n in target_numbers) or None,
+                "explanation": (
+                    "Ambiguous time expression (e.g., bare Tamil 'மணி' without duration or meridiem cue) "
+                    "requires human review rather than guessing clock time vs hours."
+                ),
+                "rights_impact": None,
+            }
+        ]
 
     if len(source_numbers) == 1 and len(target_numbers) == 1:
         src = source_numbers[0]
@@ -322,7 +482,7 @@ def compare_numbers(
             }
         ]
 
-    # Exact multiset equality for multiple values (e.g., matching age ranges "18 to 25")
+    # Exact multiset equality for multiple values (e.g., matching age ranges or clock-time windows)
     src_sig = sorted((n.family, round(n.value, 6)) for n in source_numbers)
     tgt_sig = sorted((n.family, round(n.value, 6)) for n in target_numbers)
     if src_sig == tgt_sig:
