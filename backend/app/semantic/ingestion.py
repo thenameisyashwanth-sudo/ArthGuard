@@ -1,5 +1,6 @@
 import re
 from collections.abc import Iterator
+from itertools import chain
 from typing import Literal
 
 import pymupdf
@@ -19,9 +20,21 @@ _SENTENCE_END = re.compile(r"""[.!?…。！？।॥]+["'”’»)\]]*(?=\s|$)"
 _DOTTED_DATE = re.compile(
     r"(?<!\d)\d{1,4}[ \t]*\.[ \t]*\d{1,2}[ \t]*\.[ \t]*\d{1,4}(?!\d)"
 )
+_NUMBER_ABBREVIATION = re.compile(r"(?<!\w)No\.(?=\s+[A-Z/\-]*\d)", re.IGNORECASE)
+_LATIN_INITIALS = re.compile(r"(?<!\w)[A-Z]\.(?:\s*[A-Z]\.)+")
+_TAMIL_BASE_LETTER = r"[\u0B85-\u0BB9]"
+_TAMIL_MARKS = r"\u0BBE-\u0BCD\u0BD7"
+_TAMIL_LETTER = rf"{_TAMIL_BASE_LETTER}[{_TAMIL_MARKS}]*"
+_TAMIL_INITIALS = re.compile(
+    rf"(?<![\w{_TAMIL_MARKS}]){_TAMIL_LETTER}\.(?:\s*{_TAMIL_LETTER}\.)*"
+    rf"\s*{_TAMIL_LETTER}(?![\w{_TAMIL_MARKS}])(?:\.(?![.!?]))?"
+)
+_TAMIL_UNMARKED_LETTER = re.compile(
+    rf"(?<![\w{_TAMIL_MARKS}]){_TAMIL_BASE_LETTER}(?![\w{_TAMIL_MARKS}])"
+)
 _ABBREVIATION = re.compile(
-    r"(?<!\w)(?:Rs|Dr|Mr|Mrs|Ms|Prof|No|St|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|"
-    r"Oct|Nov|Dec|ரூ|திரு|திருமதி)\.$|(?:[A-Za-z]\.){2,}$",
+    r"(?<!\w)(?:Rs|Dr|Mr|Mrs|Ms|Prof|St|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|"
+    r"Oct|Nov|Dec|ரூ|திரு|திருமதி|கி\.(?:மு|பி))\.$|(?:[A-Za-z]\.){2,}$",
     re.IGNORECASE,
 )
 
@@ -128,17 +141,28 @@ def _list_marker(line: str) -> re.Match[str] | None:
 def _sentences(block: str) -> Iterator[str]:
     block = block.strip()
     marker = _list_marker(block)
-    date_periods = {
+    # Marked Tamil letters can also be complete sentences, as in "போ. வா.".
+    tamil_initials = (
+        match
+        for match in _TAMIL_INITIALS.finditer(block)
+        if _TAMIL_UNMARKED_LETTER.search(match.group())
+    )
+    protected_periods = {
         position
-        for date in _DOTTED_DATE.finditer(block)
-        for position in range(date.start(), date.end())
+        for match in chain(
+            _DOTTED_DATE.finditer(block),
+            _NUMBER_ABBREVIATION.finditer(block),
+            _LATIN_INITIALS.finditer(block),
+            tamil_initials,
+        )
+        for position in range(match.start(), match.end())
         if block[position] == "."
     }
     start = 0
     for end in _SENTENCE_END.finditer(block, marker.end() if marker else 0):
         position = end.start()
         preceding = block[max(start, position - 16) : position + 1]
-        if position in date_periods or (block[position] == "." and _ABBREVIATION.search(preceding)):
+        if position in protected_periods or (block[position] == "." and _ABBREVIATION.search(preceding)):
             continue
         sentence = block[start : end.end()].strip()
         if sentence:
