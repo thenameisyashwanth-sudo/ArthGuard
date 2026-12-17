@@ -172,6 +172,17 @@ def adapt_hybrid_artifact(data: dict[str, Any] | None) -> dict[str, Any] | None:
     limitations = [
         str(item) for item in (data.get("limitations") or []) if isinstance(item, str)
     ]
+    origin_metrics = data.get("origin_metrics")
+    origin_note = ""
+    if isinstance(origin_metrics, dict) and origin_metrics:
+        parts = []
+        for okey, ostat in sorted(origin_metrics.items()):
+            if isinstance(ostat, dict):
+                af1 = (ostat.get("alignment") or {}).get("f1")
+                df1 = (ostat.get("discrepancy") or {}).get("f1")
+                parts.append(f"{okey} (n={ostat.get('cases')}): align F1={af1}, discrepancy F1={df1}")
+        if parts:
+            origin_note = " Breakdown — " + "; ".join(parts) + "."
 
     return {
         "task": "verification",
@@ -185,6 +196,7 @@ def adapt_hybrid_artifact(data: dict[str, Any] | None) -> dict[str, Any] | None:
         "held_out_description": (
             f"End-to-end document hybrid run on split '{data.get('split', 'held-out')}' "
             f"using model {data.get('model', 'param2-embedding')}."
+            f"{origin_note}"
         ),
         "methods": [
             {

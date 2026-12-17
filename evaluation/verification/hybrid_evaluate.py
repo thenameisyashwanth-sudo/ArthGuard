@@ -236,6 +236,9 @@ def evaluate_hybrid_dataset(
         ftype: {"tp": 0, "fp": 0, "fn": 0} for ftype in ALL_TRACKED_TYPES
     }
     direction_stats: dict[str, dict[str, Any]] = {}
+    origin_stats: dict[str, dict[str, Any]] = {}
+    cases_with_fact_changes = 0
+    cases_without_fact_changes = 0
     alignment_failures: list[dict[str, Any]] = []
     verification_failures: list[dict[str, Any]] = []
     case_outputs: list[dict[str, Any]] = []
@@ -250,19 +253,28 @@ def evaluate_hybrid_dataset(
         tgt_lang = str(case.get("target_language", default_tgt_lang))
         doc_type = str(case.get("document_type", "government"))
         direction_key = f"{src_lang}->{tgt_lang}"
+        is_external = bool(case.get("external_source")) or "external_excerpt" in (
+            case.get("scenario_tags") or []
+        )
+        origin_key = "external_excerpts" if is_external else "synthetic_public_notices"
+        if case.get("fact_changes"):
+            cases_with_fact_changes += 1
+        else:
+            cases_without_fact_changes += 1
 
-        if direction_key not in direction_stats:
-            direction_stats[direction_key] = {
-                "cases": 0,
-                "align_tp": 0,
-                "align_fp": 0,
-                "align_fn": 0,
-                "disc_tp": 0,
-                "disc_fp": 0,
-                "disc_fn": 0,
-                "exact_case_matches": 0,
-            }
-        direction_stats[direction_key]["cases"] += 1
+        for bucket_map, bucket_key in ((direction_stats, direction_key), (origin_stats, origin_key)):
+            if bucket_key not in bucket_map:
+                bucket_map[bucket_key] = {
+                    "cases": 0,
+                    "align_tp": 0,
+                    "align_fp": 0,
+                    "align_fn": 0,
+                    "disc_tp": 0,
+                    "disc_fp": 0,
+                    "disc_fn": 0,
+                    "exact_case_matches": 0,
+                }
+            bucket_map[bucket_key]["cases"] += 1
 
         seg_ok = _check_segmentation_parity(src_texts, "s") and _check_segmentation_parity(
             tgt_texts, "t"
@@ -349,6 +361,9 @@ def evaluate_hybrid_dataset(
         direction_stats[direction_key]["align_tp"] += c_align_tp
         direction_stats[direction_key]["align_fp"] += c_align_fp
         direction_stats[direction_key]["align_fn"] += c_align_fn
+        origin_stats[origin_key]["align_tp"] += c_align_tp
+        origin_stats[origin_key]["align_fp"] += c_align_fp
+        origin_stats[origin_key]["align_fn"] += c_align_fn
 
         gold_omissions_total += len(gold_missing)
         detected_omissions_total += len(gold_missing & pred_missing)
@@ -380,6 +395,7 @@ def evaluate_hybrid_dataset(
         if is_exact_case:
             exact_case_matches += 1
             direction_stats[direction_key]["exact_case_matches"] += 1
+            origin_stats[origin_key]["exact_case_matches"] += 1
 
         # Discrepancy P/R/F1
         c_disc_tp = len(pred_disc_tuples & gold_disc_tuples)
@@ -391,6 +407,9 @@ def evaluate_hybrid_dataset(
         direction_stats[direction_key]["disc_tp"] += c_disc_tp
         direction_stats[direction_key]["disc_fp"] += c_disc_fp
         direction_stats[direction_key]["disc_fn"] += c_disc_fn
+        origin_stats[origin_key]["disc_tp"] += c_disc_tp
+        origin_stats[origin_key]["disc_fp"] += c_disc_fp
+        origin_stats[origin_key]["disc_fn"] += c_disc_fn
 
         # Binary case-level discrepancy accuracy
         gold_has_disc = bool(gold_disc_tuples)
@@ -496,6 +515,17 @@ def evaluate_hybrid_dataset(
             ),
         }
 
+    origin_metrics: dict[str, Any] = {}
+    for okey, ostat in sorted(origin_stats.items()):
+        origin_metrics[okey] = {
+            "cases": ostat["cases"],
+            "alignment": _prf(ostat["align_tp"], ostat["align_fp"], ostat["align_fn"]),
+            "discrepancy": _prf(ostat["disc_tp"], ostat["disc_fp"], ostat["disc_fn"]),
+            "exact_case_finding_set_accuracy": _safe_div(
+                ostat["exact_case_matches"], ostat["cases"]
+            ),
+        }
+
     report = {
         "status": execution_mode,
         "evaluation_scope": "document_level_end_to_end_hybrid",
@@ -508,6 +538,8 @@ def evaluate_hybrid_dataset(
             "total_cases": total_cases,
             "calibration_cases": total_cases if data.get("split") == "calibration" else 0,
             "held_out_cases": total_cases if data.get("split") != "calibration" else 0,
+            "cases_with_fact_change_labels": cases_with_fact_changes,
+            "cases_without_discrepancy_edits": cases_without_fact_changes,
             "source_clauses": sum(len(c["source_clauses"]) for c in data["cases"]),
             "target_clauses": sum(len(c["target_clauses"]) for c in data["cases"]),
             "gold_aligned_pairs": sum(len(c.get("matches", [])) for c in data["cases"]),
@@ -550,6 +582,7 @@ def evaluate_hybrid_dataset(
             },
         },
         "direction_metrics": direction_metrics,
+        "origin_metrics": origin_metrics,
         "failure_decomposition": {
             "alignment_failure_count": len(alignment_failures),
             "verification_failure_count": len(verification_failures),
