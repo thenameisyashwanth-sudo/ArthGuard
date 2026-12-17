@@ -54,10 +54,8 @@ export function TopNav({
     <header className="shell no-print">
       <aside>
         <div className="brand">
-          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-            <path fill="#83E2C7" d="M1 31 15 4h7L8 31z" />
-            <path fill="#fff" d="M20 11 31 31h-8l-7-13z" />
-            <path fill="#FFBD70" d="M17 23h-5l-4 8h5z" />
+          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="currentColor" d="M0 28 12 4h6L6 28zm10 0L20 8l12 20h-7l-5-9-4 9z" />
           </svg>
           ArthGuard
         </div>
@@ -73,15 +71,15 @@ export function TopNav({
             ][i];
             return (
               <button
-                key={tab.id} title={tab.label}
+                key={tab.id}
+                aria-label={tab.label}
+                title={['Compare clauses','Measure coverage','Review citizen impact','Explore benchmarks','Print evidence'][i]}
                 aria-current={activeTab === tab.id ? 'page' : undefined}
                 onClick={() => onTabChange(tab.id)}
               >
                 <Icon size={19} />
-                <span className="hidden sm:inline">{tab.label}
-                  <small>{['Compare clauses','Measure coverage','Review citizen impact','Explore benchmarks','Print evidence'][i]}</small>
-                </span>
-                <span className="sm:hidden">{tab.short}</span>
+                <span className="hidden md:inline">{tab.label}</span>
+                <span className="md:hidden">{tab.short}</span>
               </button>
             );
           })}
@@ -95,27 +93,28 @@ export function TopNav({
             return (
               <button
                 key={f.id}
+                title={f.label}
                 aria-label={f.label}
                 aria-pressed={sample === f.id}
                 onClick={() => loadSample(f)}
               >
                 <Icon size={17} />
                 <span>
-                  {wiki ? 'Wikipedia' : govt ? 'Govt notice' : 'General notice'}
-                  <small>
-                    {f.request.source_language} → {f.request.target_language}
-                  </small>
+                  {wiki ? 'Wikipedia' : govt ? 'Government' : 'General'}
                 </span>
+                <small>
+                  {f.request.source_language} → {f.request.target_language}
+                </small>
               </button>
             );
           })}
         </div>
         <div className="rail-foot">
-          <strong>BharatGen Param 2</strong><br />Multilingual embeddings
+          Multilingual embeddings<br /><strong>BharatGen Param 2</strong>
         </div>
       </aside>
       <div className="topline">
-        <strong>{TABS.find((t) => t.id === activeTab)?.label}</strong>
+        <strong>Workspace <span>/</span> {TABS.find((t) => t.id === activeTab)?.label}</strong>
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -129,7 +128,7 @@ export function TopNav({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
                 operatingMode === 'demo'
-                  ? 'bg-surface text-ink shadow-sm'
+                  ? 'bg-surface text-ink '
                   : 'text-muted hover:text-ink',
               )}
             >
@@ -143,7 +142,7 @@ export function TopNav({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors',
                 operatingMode === 'live'
-                  ? 'bg-accent text-accent-foreground shadow-sm'
+                  ? 'bg-surface text-ink '
                   : 'text-muted hover:text-ink',
               )}
             >

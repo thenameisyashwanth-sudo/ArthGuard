@@ -1,5 +1,6 @@
+import { EvidencePair } from '@/components/ui/EvidencePair';
 import { Printer } from 'lucide-react';
-import { Badge, Button } from '@/components/ui/primitives';
+import { Disclosure, Metadata, Button } from '@/components/ui/primitives';
 import {
   getRowKey,
   type ReviewDisposition,
@@ -45,9 +46,9 @@ export function PrintReportView({
 
   return (
     <div className="space-y-5">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 ">
         <div>
-          <h2 className="font-serif text-base font-semibold text-ink">
+          <h2 className="text-base font-semibold text-ink">
             Evidence report
           </h2>
           <p className="text-xs text-muted">
@@ -62,42 +63,39 @@ export function PrintReportView({
         </Button>
       </div>
 
-      <article className="space-y-5 rounded-lg border border-border bg-surface p-6 print:border-0 print:p-0">
+      <article className="publication">
         {/* Report Header */}
         <header className="border-b border-border pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-xs uppercase tracking-wider text-muted">
-                ArthGuard V2 · Audit Evidence Dossier
+              <p className="text-xs text-muted">
+                ArthGuard   /   Evidence dossier
               </p>
-              <h1 className="mt-1 font-serif text-2xl font-semibold text-ink">
+              <h1 className="mt-1 text-2xl font-semibold text-ink">
                 {modeMeta.label} Audit Report
               </h1>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge variant={isDemoFixture ? 'saffron' : 'accent'}>
+              <Metadata>
                 {isDemoFixture
-                  ? 'SYNTHETIC DEMO FIXTURE'
+                  ? 'Synthetic demo fixture'
                   : operatingMode === 'live'
-                    ? 'LIVE API AUDIT'
-                    : 'DEMO FIXTURE'}
-              </Badge>
-              <Badge variant="neutral" className="font-mono">
+                    ? 'Live API audit'
+                    : 'Demo fixture'}
+              </Metadata>
+              <Metadata>
                 {result.source_language.toUpperCase()} →{' '}
                 {result.target_language.toUpperCase()}
-              </Badge>
+              </Metadata>
             </div>
           </div>
           <p className="mt-2 text-xs text-muted">{modeMeta.disclaimer}</p>
         </header>
 
         {/* Provenance Table */}
-        <section className="print-break-inside-avoid">
-          <h2 className="mb-2 font-serif text-base font-semibold text-ink">
-            1. Document Provenance
-          </h2>
+        <Disclosure className="chapter" title="1. Document Provenance">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded border border-border bg-canvas p-3 text-xs">
+            <div className=" text-xs">
               <div className="font-semibold text-ink">
                 Reference ({LANGUAGE_LABELS[result.source_language]})
               </div>
@@ -108,12 +106,12 @@ export function PrintReportView({
                 </div>
               )}
               {sourceUrl && (
-                <div className="mt-0.5 break-all font-mono text-[11px] text-muted">
+                <div className="mt-0.5 break-all text-xs text-muted">
                   URL: {sourceUrl}
                 </div>
               )}
             </div>
-            <div className="rounded border border-border bg-canvas p-3 text-xs">
+            <div className=" text-xs">
               <div className="font-semibold text-ink">
                 Target ({LANGUAGE_LABELS[result.target_language]})
               </div>
@@ -124,47 +122,44 @@ export function PrintReportView({
                 </div>
               )}
               {targetUrl && (
-                <div className="mt-0.5 break-all font-mono text-[11px] text-muted">
+                <div className="mt-0.5 break-all text-xs text-muted">
                   URL: {targetUrl}
                 </div>
               )}
             </div>
           </div>
-        </section>
+        </Disclosure>
 
         {/* Coverage Summary */}
-        <section className="print-break-inside-avoid">
-          <h2 className="mb-2 font-serif text-base font-semibold text-ink">
-            2. Directional coverage estimates
-          </h2>
+        <Disclosure className="chapter" title="2. Directional coverage estimates" initial>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded border border-border p-2.5 text-xs">
+            <div className=" text-xs">
               <div className="text-muted">Language Equity Index</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-ink">
+              <div className="mt-0.5 text-lg font-semibold text-ink">
                 {formatPct(result.coverage.reference_pct)}
               </div>
-              <div className="text-[11px] text-muted">
+              <div className="text-xs text-muted">
                 {result.coverage.matched_count}/{result.coverage.source_total}
               </div>
             </div>
-            <div className="rounded border border-border p-2.5 text-xs">
+            <div className=" text-xs">
               <div className="text-muted">Target Coverage</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-ink">
+              <div className="mt-0.5 text-lg font-semibold text-ink">
                 {formatPct(result.coverage.target_pct)}
               </div>
-              <div className="text-[11px] text-muted">
+              <div className="text-xs text-muted">
                 {result.coverage.matched_count}/{result.coverage.target_total}
               </div>
             </div>
-            <div className="rounded border border-border p-2.5 text-xs">
+            <div className=" text-xs">
               <div className="text-muted">Uncertain (Excluded from M)</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-saffron">
+              <div className="mt-0.5 text-lg font-semibold text-saffron">
                 {result.coverage.uncertain_count}
               </div>
             </div>
-            <div className="rounded border border-border p-2.5 text-xs">
+            <div className=" text-xs">
               <div className="text-muted">Missing / Extra</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-ink">
+              <div className="mt-0.5 text-lg font-semibold text-ink">
                 {result.coverage.missing_source_counterpart_count} /{' '}
                 {result.coverage.extra_target_count}
               </div>
@@ -188,13 +183,13 @@ export function PrintReportView({
                   {result.coverage.sections.map((s) => (
                     <tr key={s.section} className="border-b border-border">
                       <td className="px-2.5 py-1.5">{s.section}</td>
-                      <td className="px-2.5 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5">
                         {s.matched_count}
                       </td>
-                      <td className="px-2.5 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5">
                         {s.source_total}
                       </td>
-                      <td className="px-2.5 py-1.5 font-mono">
+                      <td className="px-2.5 py-1.5">
                         {formatPct(s.reference_pct)}
                       </td>
                     </tr>
@@ -203,13 +198,10 @@ export function PrintReportView({
               </table>
             </div>
           )}
-        </section>
+        </Disclosure>
 
         {/* Evidence Table */}
-        <section>
-          <h2 className="mb-2 font-serif text-base font-semibold text-ink">
-            3. Original evidence &amp; findings
-          </h2>
+        <Disclosure className="chapter" title="3. Original evidence &amp; findings">
           <div className="space-y-2.5">
             {result.alignments.map((row, idx) => {
               const key = getRowKey(row, idx);
@@ -217,57 +209,39 @@ export function PrintReportView({
               return (
                 <div
                   key={key}
-                  className="print-break-inside-avoid rounded border border-border p-3 text-xs"
+                  className="print-break-inside-avoid record text-xs"
                 >
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-semibold">
+                      <span className="font-semibold">
                         {row.source_id ?? '—'} ↔ {row.target_id ?? '—'}
                       </span>
                       <span className="font-semibold text-ink">
                         {getStatusLabel(row.status, result.document_type)}
                       </span>
                       {row.similarity !== null && (
-                        <span className="font-mono text-muted">
+                        <span className="text-muted">
                           Cosine {formatSimilarity(row.similarity)}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono uppercase text-[10px] text-muted">
+                    <span className="text-xs text-muted">
                       Reviewer: {disp}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div>
-                      <div className="font-mono text-[10px] uppercase text-muted">
-                        Reference
-                      </div>
-                      <p className="mt-0.5 text-ink">
-                        {row.source_text ?? '—'}
-                      </p>
-                    </div>
-                    <div>
-                      <div className="font-mono text-[10px] uppercase text-muted">
-                        Target
-                      </div>
-                      <p className="mt-0.5 font-tamil text-ink">
-                        {row.target_text ?? '—'}
-                      </p>
-                    </div>
-                  </div>
-
+                  <EvidencePair row={row} result={result} />
                   {row.findings.length > 0 && (
                     <ul className="mt-2 space-y-1 border-t border-border pt-2">
                       {row.findings.map((f, fIdx) => (
                         <li key={fIdx} className="text-ink">
                           <span className="font-semibold">
-                            [{f.severity.toUpperCase()}]{' '}
+                            {f.severity} ·{' '}
                             {getFindingTypeLabel(f.type, result.document_type)}:
                           </span>{' '}
                           {f.explanation}
                           {(f.source_value || f.target_value) && (
-                            <span className="ml-1 font-mono text-[11px] text-muted">
+                            <span className="ml-1 text-xs text-muted">
                               ({f.source_value ?? '—'} vs{' '}
                               {f.target_value ?? '—'})
                             </span>
@@ -287,13 +261,10 @@ export function PrintReportView({
               );
             })}
           </div>
-        </section>
+        </Disclosure>
 
         {/* Warnings & Limitations */}
-        <section className="print-break-inside-avoid border-t border-border pt-4 text-xs text-muted">
-          <h2 className="mb-1.5 font-serif text-base font-semibold text-ink">
-            4. Warnings &amp; Methodological Limitations
-          </h2>
+        <Disclosure className="chapter" title="4. Warnings &amp; Methodological Limitations">
           <ul className="list-inside list-disc space-y-1">
             {result.warnings.map((w, idx) => (
               <li key={idx} className="text-ink">
@@ -318,7 +289,7 @@ export function PrintReportView({
               and never legal determinations.
             </li>
           </ul>
-        </section>
+        </Disclosure>
       </article>
     </div>
   );

@@ -12,7 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
-  Badge,
+  Metadata,
   Button,
   Card,
   CardContent,
@@ -120,9 +120,9 @@ export function DocumentWorkspace({
       }
     >
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-        <div className="intro space-y-0.5">
+        <div className="intro">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-serif text-lg font-semibold text-ink">
+            <h2 className="text-lg font-semibold text-ink">
               {isCollapsed
                 ? modeMeta.shortLabel + ' documents'
                 : documentType === 'wikipedia'
@@ -130,10 +130,10 @@ export function DocumentWorkspace({
                   : 'Compare documents'}
             </h2>
             {isCollapsed && (
-              <Badge variant="neutral" className="font-mono text-[11px]">
+              <Metadata>
                 {request.source_language.toUpperCase()} →{' '}
                 {request.target_language.toUpperCase()}
-              </Badge>
+              </Metadata>
             )}
           </div>
           <p className="text-xs text-muted">{modeMeta.description}</p>
@@ -167,8 +167,8 @@ export function DocumentWorkspace({
       {!isCollapsed && (
         <CardContent className="space-y-4">
           {/* Controls row: Mode, Language Pair, and Synthetic Demo Presets */}
-          <div className="tools flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="tools" role="group" aria-label="Document settings">
+            <div role="group" aria-label="Comparison mode" className="tabs">
               {(['government', 'wikipedia', 'general'] as DocumentType[]).map(
                 (type) => (
                   <button
@@ -178,12 +178,6 @@ export function DocumentWorkspace({
                     onClick={() =>
                       type !== documentType && handleModeChange(type)
                     }
-                    className={cn(
-                      'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
-                      documentType === type
-                        ? 'border-accent bg-accent text-accent-foreground'
-                        : 'border-border bg-surface text-ink hover:bg-subtle',
-                    )}
                   >
                     {type === 'government' ? (
                       <Landmark />
@@ -235,7 +229,7 @@ export function DocumentWorkspace({
             </Button>
           </div>
           {/* Side-by-side Source and Target text + PDF extraction */}
-          <div className="editors grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="editors">
             <div className="swap">
               <Button
                 variant="outline"
@@ -318,14 +312,14 @@ export function DocumentWorkspace({
                     source_text: e.target.value,
                   }))
                 }
-                placeholder="Paste reference notice or bounded article extract here..."
+                placeholder="Paste the reference text here…"
                 className={cn(
                   'w-full rounded-md border border-border bg-surface p-3 text-sm leading-relaxed text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent',
                   request.source_language === 'ta' && 'font-tamil',
                 )}
               />
 
-              <div className="flex flex-wrap items-center justify-between text-[11px] text-muted tabular-nums">
+              <div className="flex flex-wrap items-center justify-between text-xs text-muted tabular-nums">
                 <span
                   className={cn(
                     sourceChars > MAX_DOCUMENT_CHARS &&
@@ -418,14 +412,14 @@ export function DocumentWorkspace({
                     target_text: e.target.value,
                   }))
                 }
-                placeholder="Paste target notice or bounded article extract here..."
+                placeholder="Paste the target text here…"
                 className={cn(
                   'w-full rounded-md border border-border bg-surface p-3 text-sm leading-relaxed text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent',
                   request.target_language === 'ta' && 'font-tamil',
                 )}
               />
 
-              <div className="flex flex-wrap items-center justify-between text-[11px] text-muted tabular-nums">
+              <div className="flex flex-wrap items-center justify-between text-xs text-muted tabular-nums">
                 <span
                   className={cn(
                     targetChars > MAX_DOCUMENT_CHARS &&
@@ -447,13 +441,13 @@ export function DocumentWorkspace({
             </div>
           </div>
 
-          <p className="text-muted text-xs">
+          <p className="input-help text-muted text-xs">
             Use ## for section headings.{' '}
             {operatingMode === 'live'
               ? 'Upload selectable-text PDFs up to 5 MB.'
               : 'Use Live API for custom text or PDFs up to 5 MB.'}
           </p>
-          <div className="rounded-md border border-border bg-surface">
+          <div className="provenance">
             <button
               type="button"
               aria-expanded={showProvenance}

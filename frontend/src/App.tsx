@@ -298,7 +298,7 @@ export function App() {
             <span className="sr-only">
               DEMO MODE — LABELLED SYNTHETIC FIXTURES
             </span>{' '}
-            Synthetic demo · Precomputed results
+            Precomputed sample
           </div>
         ) : (
           <div role="status" className="live-note no-print text-sm">
@@ -314,7 +314,7 @@ export function App() {
         {errorState && (
           <div
             role="alert"
-            className="no-print flex flex-col gap-2 rounded-lg border border-crimson/35 bg-crimson-soft/80 p-4 text-sm text-crimson sm:flex-row sm:items-center sm:justify-between"
+            className="no-print flex flex-col gap-2 py-4 text-sm text-crimson sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle
@@ -404,7 +404,7 @@ export function App() {
               ? 'Audit findings'
               : activeTab === 'equity'
                 ? 'Language equity'
-                : 'Potential rights impacts'}
+                : 'Potential citizen impact'}
           </h2>
         )}
 
@@ -413,10 +413,10 @@ export function App() {
           result.warnings.length > 0 &&
           activeTab !== 'lab' &&
           activeTab !== 'report' && (
-            <div className="notices no-print text-xs text-muted">
-              <span className="font-semibold text-ink">Audit Notices: </span>
-              {result.warnings.join(' · ')}
-            </div>
+            <details className="notices no-print text-xs text-muted" open={operatingMode === 'live'}>
+              <summary>{operatingMode === 'live' ? 'Audit warnings' : 'About this sample'}</summary>
+              {result.warnings.map((warning, i) => <p key={i}>{warning}</p>)}
+            </details>
           )}
 
         {/* Capability Views */}
@@ -425,7 +425,7 @@ export function App() {
         ) : !result ? (
           <Card>
             <CardContent className="py-12 text-center">
-              <h3 className="font-serif text-lg font-semibold text-ink">
+              <h3 className="text-lg font-semibold text-ink">
                 Ready for comparison
               </h3>
               <p className="mx-auto mt-1 max-w-lg text-sm text-muted">
@@ -445,7 +445,7 @@ export function App() {
         ) : activeTab === 'equity' ? (
           <ArthEquityView result={result} />
         ) : activeTab === 'rights' ? (
-          <ArthRightsView result={result} />
+          <ArthRightsView dispositions={dispositions} result={result} />
         ) : (
           <PrintReportView
             result={result}

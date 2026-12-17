@@ -145,22 +145,16 @@ export function getFindingTypeLabel(
 
 export const SEVERITY_META: Record<
   FindingSeverity,
-  { label: string; badgeClass: string; borderClass: string }
+  { label: string }
 > = {
   high: {
     label: 'High priority',
-    badgeClass: 'bg-crimson-soft text-crimson border-crimson/25',
-    borderClass: 'border-l-4 border-l-crimson',
   },
   medium: {
     label: 'Medium',
-    badgeClass: 'bg-saffron-soft text-saffron border-saffron/25',
-    borderClass: 'border-l-4 border-l-saffron',
   },
   info: {
     label: 'Informational',
-    badgeClass: 'bg-accent-soft text-accent border-accent/25',
-    borderClass: 'border-l-4 border-l-accent',
   },
 };
 
@@ -169,31 +163,26 @@ export const RIGHTS_IMPACT_META: Record<
   {
     label: string;
     summary: string;
-    badgeClass: string;
   }
 > = {
   BENEFIT: {
     label: 'Benefit / Entitlement',
     summary:
       'May affect awareness or accuracy of financial assistance, fee waivers, stipends, or refunds.',
-    badgeClass: 'bg-crimson-soft text-crimson border-crimson/25',
   },
   OPPORTUNITY: {
     label: 'Deadline / Opportunity',
     summary:
       'May affect timely submission, application windows, or access to a time-bound scheme.',
-    badgeClass: 'bg-saffron-soft text-saffron border-saffron/25',
   },
   ELIGIBILITY: {
     label: 'Eligibility Condition',
     summary:
       'May alter who appears qualified or excluded under scheme criteria.',
-    badgeClass: 'bg-crimson-soft text-crimson border-crimson/25',
   },
   OBLIGATION_SAFETY: {
     label: 'Obligation / Compliance',
     summary:
       'Indicates required documentation, verification steps, or compliance cautions.',
-    badgeClass: 'bg-accent-soft text-accent border-accent/25',
   },
 };

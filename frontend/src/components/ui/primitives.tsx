@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -9,7 +10,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'panel border border-border bg-surface',
+        'panel',
         className,
       )}
       {...props}
@@ -26,7 +27,7 @@ export function CardHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('border-b border-border px-5 py-3.5', className)}
+      className={cn('panel-head', className)}
       {...props}
     >
       {children}
@@ -40,40 +41,14 @@ export function CardContent({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('px-5 py-4', className)} {...props}>
+    <div className={cn('panel-body', className)} {...props}>
       {children}
     </div>
   );
 }
 
-export function Badge({
-  className,
-  variant = 'neutral',
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement> & {
-  variant?: 'neutral' | 'accent' | 'crimson' | 'saffron' | 'emerald';
-}) {
-  const styles: Record<NonNullable<typeof variant>, string> = {
-    neutral: 'bg-subtle text-ink border-border',
-    accent: 'bg-accent-soft text-accent border-accent/25',
-    crimson: 'bg-crimson-soft text-crimson border-crimson/25',
-    saffron: 'bg-saffron-soft text-saffron border-saffron/25',
-    emerald: 'bg-emerald-soft text-emerald border-emerald/25',
-  };
-
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium leading-tight',
-        styles[variant],
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </span>
-  );
+export function Metadata({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
+  return <span className={cn('metadata', className)} {...props} />;
 }
 
 export function Button({
@@ -88,7 +63,7 @@ export function Button({
 }) {
   const variants: Record<NonNullable<typeof variant>, string> = {
     primary:
-      'bg-accent text-accent-foreground hover:bg-accent/90 border border-accent shadow-sm disabled:opacity-50',
+      'bg-accent text-accent-foreground hover:bg-accent/90 border border-accent disabled:opacity-50',
     secondary:
       'bg-subtle text-ink hover:bg-border/60 border border-border disabled:opacity-50',
     outline:
@@ -111,5 +86,27 @@ export function Button({
       )}
       {...props}
     />
+  );
+}
+
+// Keep children mounted so filtering, review state and print output survive collapse.
+export function Disclosure({ title, children, initial = false, className = '' }: {
+  title: React.ReactNode;
+  children: React.ReactNode;
+  initial?: boolean;
+  className?: string;
+}) {
+  const [expanded, setExpanded] = React.useState(initial);
+  const id = React.useId();
+  return (
+    <div className={'fold ' + className}>
+      {className === 'chapter' && <h2 className="hidden print:block">{title}</h2>}
+      <button className="fold-toggle no-print" aria-expanded={expanded} aria-controls={id}
+        onClick={() => setExpanded(!expanded)}>
+        <span>{title}</span>
+        <ChevronDown size={16} aria-hidden />
+      </button>
+      <div id={id} className="fold-content">{children}</div>
+    </div>
   );
 }
