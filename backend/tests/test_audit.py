@@ -142,6 +142,74 @@ def test_segment_preserves_bullets_punctuation_dates_and_sections():
     ]
 
 
+def test_segment_preserves_spaced_name_initials():
+    sentence = (
+        "U. V. Swaminatha Iyer and C. W. Thamotharampillai led the 19th-century "
+        "print rediscovery of palm-leaf Sangam manuscripts."
+    )
+    following = "This is example A. The next example follows."
+    clauses = segment_document(f"{sentence} {following}", "s")
+
+    assert [clause.text for clause in clauses] == [
+        sentence,
+        "This is example A.",
+        "The next example follows.",
+    ]
+
+
+def test_segment_preserves_initials_across_a_line_wrap():
+    sentence = "Read A.\r\nP. J. Abdul Kalam's work and U.V. Swaminatha Iyer's work."
+
+    assert [clause.text for clause in segment_document(sentence, "s")] == [sentence]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("ப. ய", ["ப. ய"]),
+        ("ப. ய.", ["ப. ய."]),
+        ("ப. ய. யாழினி பேசினார். போ. வா.", ["ப. ய. யாழினி பேசினார்.", "போ.", "வா."]),
+        ("உ. வே. சாமிநாதையர் எழுதினார்.", ["உ. வே. சாமிநாதையர் எழுதினார்."]),
+        ("மு. க. பேசினார்.", ["மு. க. பேசினார்."]),
+    ],
+)
+def test_segment_preserves_tamil_initials(text, expected):
+    assert [clause.text for clause in segment_document(text, "t")] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("He arrived. He left.", ["He arrived.", "He left."]),
+        ("Yes. No. Apply now.", ["Yes.", "No.", "Apply now."]),
+        (
+            "He met U. V. Swaminatha Iyer. They discussed literature.",
+            ["He met U. V. Swaminatha Iyer.", "They discussed literature."],
+        ),
+        ("அவர் வந்தார். அவர் சென்றார்.", ["அவர் வந்தார்.", "அவர் சென்றார்."]),
+    ],
+    ids=["english", "short-english", "with-name-initials", "tamil"],
+)
+def test_segment_splits_at_sentence_boundaries(text, expected):
+    assert [clause.text for clause in segment_document(text, "s")] == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "சங்க காலம் கி.மு. 300 முதல் கி.பி. 300 வரை நீடித்தது.",
+        "அவர் கி.பி. 1000 இல் வாழ்ந்தார்.",
+        "U. V. Swaminatha Iyer studied Tamil literature.",
+        "U.V. Swaminatha Iyer studied Tamil literature.",
+        "C. W. Thamotharampillai preserved manuscripts.",
+        "Read notice No. A-12 before applying.",
+    ],
+    ids=["tamil-era-range", "tamil-era-year", "spaced-uv", "compact-uv", "spaced-cw", "notice-number"],
+)
+def test_segment_keeps_single_clause_with_abbreviations(text):
+    assert [clause.text for clause in segment_document(text, "s")] == [text]
+
+
 def test_exact_character_and_clause_limits_are_allowed():
     assert len(segment_document("a" * MAX_DOCUMENT_CHARS, "s")[0].text) == MAX_DOCUMENT_CHARS
     assert len(segment_document("Clause. " * MAX_DOCUMENT_CLAUSES, "t")) == MAX_DOCUMENT_CLAUSES
