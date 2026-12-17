@@ -426,12 +426,12 @@ export function App() {
           <Card>
             <CardContent className="py-12 text-center">
               <h3 className="font-serif text-lg font-semibold text-ink">
-                No audit result loaded
+                Ready for comparison
               </h3>
               <p className="mx-auto mt-1 max-w-lg text-sm text-muted">
                 {operatingMode === 'live'
-                  ? 'Paste English and Tamil texts (or upload selectable-text PDFs) above and click "Analyse via Live API" to run POST /api/audit.'
-                  : 'Select one of the labelled synthetic demo fixtures above to inspect ArthAudit, ArthEquity, ArthRights, and the printable report.'}
+                  ? 'Choose Analyse via Live API to align clauses with Param 2 and check structured facts.'
+                  : 'Select one of the labelled synthetic demo fixtures to inspect ArthAudit, ArthEquity, ArthRights, and the printable report.'}
               </p>
             </CardContent>
           </Card>

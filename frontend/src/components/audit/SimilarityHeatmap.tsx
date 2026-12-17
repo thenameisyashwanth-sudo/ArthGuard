@@ -16,9 +16,9 @@ interface SimilarityHeatmapProps {
 }
 
 function cellTone(score: number): string {
-  if (score >= 0.85) return 'bg-[#1B3389] text-white';
-  if (score >= 0.8) return 'bg-[#304FC7] text-white';
-  if (score >= 0.65) return 'bg-[#C2D0FF] text-[#1C316B]';
+  if (score >= 0.85) return 'bg-[#06433E] text-white';
+  if (score >= 0.8) return 'bg-[#00756B] text-white';
+  if (score >= 0.65) return 'bg-[#A8DFCF] text-[#113936]';
   if (score >= 0.45) return 'bg-[#E2E8F0] text-[#1E293B]';
   return 'bg-[#F8FAFC] text-[#475569]';
 }
@@ -89,10 +89,10 @@ export function SimilarityHeatmap({
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-[#304FC7]" /> ≥ 0.80
+            <span className="h-3 w-3 rounded-sm bg-[#00756B]" /> ≥ 0.80
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-[#C2D0FF]" /> 0.65–0.79
+            <span className="h-3 w-3 rounded-sm bg-[#A8DFCF]" /> 0.65–0.79
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="h-3 w-3 rounded-sm bg-slate-200" /> &lt; 0.65

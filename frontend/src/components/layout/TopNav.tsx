@@ -55,9 +55,9 @@ export function TopNav({
       <aside>
         <div className="brand">
           <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-            <path fill="#93b9ff" d="M1 31 15 4h7L8 31z" />
+            <path fill="#83E2C7" d="M1 31 15 4h7L8 31z" />
             <path fill="#fff" d="M20 11 31 31h-8l-7-13z" />
-            <path fill="#7fe5da" d="M17 23h-5l-4 8h5z" />
+            <path fill="#FFBD70" d="M17 23h-5l-4 8h5z" />
           </svg>
           ArthGuard
         </div>
@@ -73,12 +73,14 @@ export function TopNav({
             ][i];
             return (
               <button
-                key={tab.id}
+                key={tab.id} title={tab.label}
                 aria-current={activeTab === tab.id ? 'page' : undefined}
                 onClick={() => onTabChange(tab.id)}
               >
                 <Icon size={19} />
-                <span className="hidden sm:inline">{tab.label}</span>
+                <span className="hidden sm:inline">{tab.label}
+                  <small>{['Compare clauses','Measure coverage','Review citizen impact','Explore benchmarks','Print evidence'][i]}</small>
+                </span>
                 <span className="sm:hidden">{tab.short}</span>
               </button>
             );
@@ -109,24 +111,7 @@ export function TopNav({
           })}
         </div>
         <div className="rail-foot">
-          <svg viewBox="0 0 210 95" aria-hidden="true">
-            {Array.from({ length: 14 }, (_, i) => (
-              <path
-                key={i}
-                fill="none"
-                stroke="currentColor"
-                d={
-                  'M-5 ' +
-                  (30 + i * 5) +
-                  ' Q60 ' +
-                  (105 - i * 7) +
-                  ' 108 48 T225 ' +
-                  (14 + i * 6)
-                }
-              />
-            ))}
-          </svg>
-          ArthGuard V2
+          <strong>BharatGen Param 2</strong><br />Multilingual embeddings
         </div>
       </aside>
       <div className="topline">

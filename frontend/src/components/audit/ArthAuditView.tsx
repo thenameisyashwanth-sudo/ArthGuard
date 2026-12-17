@@ -181,10 +181,31 @@ export function ArthAuditView({
     },
   ];
 
+  const conflicts = result.alignments.flatMap(row =>
+    row.findings.filter(f => f.source_value && f.target_value && f.source_value !== f.target_value)
+      .map(finding => ({ row, finding })),
+  );
+  const featured = conflicts.find(c => c.finding.type === 'AMOUNT_MISMATCH') ?? conflicts[0];
+  const displayValue = (value: string | null) => value?.replace(
+    /^(\d+) INR$/, (_, digits: string) => 'Rs. ' + BigInt(digits).toLocaleString('en-IN'),
+  );
   const isWikipedia = result.document_type === 'wikipedia';
 
   return (
     <div className="space-y-5">
+      {featured && (
+        <section className="conflict" aria-label="Featured discrepancy">
+          <div>
+            <strong>{getFindingTypeLabel(featured.finding.type, result.document_type)}</strong>
+            <p>{featured.row.source_id} ↔ {featured.row.target_id}
+              {featured.row.similarity !== null && ' · Cosine ' + formatSimilarity(featured.row.similarity)}
+            </p>
+          </div>
+          <div>Reference<b>{displayValue(featured.finding.source_value)}</b></div>
+          <div>Target<b>{displayValue(featured.finding.target_value)}</b></div>
+          <p>Param 2 aligns meaning. A separate rule flags the difference in values.</p>
+        </section>
+      )}
       {/* Summary finding filter tiles */}
       <div className="findings flex flex-wrap">
         {discrepancyCards.map((card) => {

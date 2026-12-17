@@ -120,7 +120,7 @@ export function DocumentWorkspace({
       }
     >
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
+        <div className="intro space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-serif text-lg font-semibold text-ink">
               {isCollapsed
@@ -206,6 +206,32 @@ export function DocumentWorkspace({
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear</span>
+            </Button>
+            <Button
+              variant="primary"
+              aria-busy={isAuditing}
+              onClick={onRunAudit}
+              disabled={isAuditing || uploadingSide !== null}
+              className="analyse shrink-0"
+            >
+              {isAuditing ? (
+                <>
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Running Audit…</span>
+                </>
+              ) : (
+                <>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {operatingMode === 'demo'
+                      ? 'Analyse documents'
+                      : 'Analyse via Live API'}
+                  </span>
+                </>
+              )}
             </Button>
           </div>
           {/* Side-by-side Source and Target text + PDF extraction */}
@@ -547,34 +573,10 @@ export function DocumentWorkspace({
             )}
           </div>
 
-          {/* Submit bar */}
+
           <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted">{modeMeta.disclaimer}</p>
-            <Button
-              variant="primary"
-              onClick={onRunAudit}
-              disabled={isAuditing || uploadingSide !== null}
-              className="analyse shrink-0"
-            >
-              {isAuditing ? (
-                <>
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                  <span>Running Audit…</span>
-                </>
-              ) : (
-                <>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {operatingMode === 'demo'
-                      ? 'Analyse documents'
-                      : 'Analyse via Live API'}
-                  </span>
-                </>
-              )}
-            </Button>
+
           </div>
         </CardContent>
       )}

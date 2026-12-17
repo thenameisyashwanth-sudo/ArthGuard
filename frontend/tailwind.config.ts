@@ -12,16 +12,16 @@ const config: Config = {
         tamil: ['"Noto Sans Tamil"', '"IBM Plex Sans"', 'sans-serif'],
       },
       colors: {
-        canvas: '#F5F7FB',
+        canvas: '#F6F6F1',
         surface: '#FFFFFF',
-        subtle: '#EFF2F8',
-        ink: '#18233D',
-        muted: '#56637C',
-        border: '#DDE2ED',
+        subtle: '#EDF2EF',
+        ink: '#132E31',
+        muted: '#506466',
+        border: '#D7DFDB',
         accent: {
-          DEFAULT: '#304FC7',
+          DEFAULT: '#006F65',
           foreground: '#FFFFFF',
-          soft: '#E9EFFF',
+          soft: '#DFF3ED',
         },
         saffron: {
           DEFAULT: '#B45309',

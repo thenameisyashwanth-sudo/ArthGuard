@@ -25,7 +25,7 @@ export const DOCUMENT_MODE_META: Record<
     label: 'Government Notice',
     shortLabel: 'Government',
     description:
-      'Audits related bilingual public notices for omitted entitlements, conflicting dates/amounts, and eligibility shifts.',
+      'Find missing benefits, changed amounts and conflicting deadlines across two versions of a public notice.',
     disclaimer:
       'Advisory human-review output only. Rights impact categories indicate potential consequences for review, not legal determinations.',
   },
@@ -33,7 +33,7 @@ export const DOCUMENT_MODE_META: Record<
     label: 'Wikipedia / Knowledge Articles',
     shortLabel: 'Wikipedia',
     description:
-      'Compares independently authored same-topic articles to surface knowledge coverage gaps and additional regional knowledge.',
+      'See what readers learn in each language and where one article adds context.',
     disclaimer:
       'Independently authored language editions are not translations. Coverage gaps are not classified as translation errors, bias, or proof of factual truth.',
   },
@@ -41,7 +41,7 @@ export const DOCUMENT_MODE_META: Record<
     label: 'General Document Comparison',
     shortLabel: 'General',
     description:
-      'Neutral directional comparison of two related bilingual texts without rights-impact classification.',
+      'Compare related texts across languages for missing details and changes in facts.',
     disclaimer:
       'Alignment reflects semantic proximity, not translation accuracy or factual certification.',
   },

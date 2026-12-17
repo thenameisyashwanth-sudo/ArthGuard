@@ -129,7 +129,7 @@ export function ArthRightsView({ result }: ArthRightsViewProps) {
             const meta = RIGHTS_IMPACT_META[category];
 
             return (
-              <Card className="impact" key={category}>
+              <Card className={`impact ${category}`} key={category}>
                 <CardHeader className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">

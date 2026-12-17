@@ -74,7 +74,7 @@ function EvaluationArtifactPanel({
 }) {
   if (!artifact || artifact.methods.length === 0) {
     return (
-      <Card>
+      <Card className="pending">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-saffron" aria-hidden="true" />
