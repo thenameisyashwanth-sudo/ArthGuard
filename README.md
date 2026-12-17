@@ -53,6 +53,20 @@ curl.exe -i http://127.0.0.1:8000/api/evaluation
 
 API operational limits ([API Contract](docs/API_CONTRACT.md)): `5 MB` (`5,242,880` bytes) selectable-text PDFs on `POST /api/extract`; `20,000` characters and `30` clauses per document on `POST /api/audit`. Missing keys/verifiers return HTTP `503`; upstream failures/rate limits return sanitized HTTP `502`.
 
+## Preview sentence segments
+
+From the repository root, run the preview with the backend environment. It uses the same sentence splitter as Compare Articles and prints each segment ID, section heading, and text. It runs locally without an API key or server.
+
+```powershell
+.\backend\.venv\Scripts\python.exe -X utf8 -m backend.app.semantic.preview_segments
+```
+
+Paste a sample, then type `/run` on a line by itself and press Enter. Paste another sample to test again, or type `/quit` to exit. To preview two saved UTF-8 excerpts in one run, pass the source file followed by the target file.
+
+```powershell
+.\backend\.venv\Scripts\python.exe -X utf8 -m backend.app.semantic.preview_segments english.txt tamil.txt
+```
+
 ### 2. Frontend (`frontend/`)
 
 ```powershell

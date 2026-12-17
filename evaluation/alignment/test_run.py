@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -35,6 +36,25 @@ def test_dataset_rejects_calibration_overlap():
             calibration_group_ids=["same"],
             cases=[Case(case_id="one", group_id="same", source_clauses=["a"], target_clauses=["b"], matches=[])],
         )
+
+
+def test_alignment_dataset_gold_labels_agree_with_clause_indexes():
+    dataset_dir = Path(__file__).resolve().parents[2] / "datasets" / "alignment"
+    calibration = Dataset.model_validate_json((dataset_dir / "calibration.json").read_bytes())
+    raw_held_out = json.loads((dataset_dir / "held_out.json").read_bytes())
+    held_out = Dataset.model_validate(raw_held_out)
+    assert set(held_out.calibration_group_ids) == {case.group_id for case in calibration.cases}
+
+    for case in raw_held_out["cases"]:
+        matched_source = {source for source, _ in case["matches"]}
+        matched_target = {target for _, target in case["matches"]}
+        assert set(case["missing_source_clauses"]) == (
+            set(range(1, len(case["source_clauses"]) + 1)) - matched_source
+        ), case["case_id"]
+        assert set(case["extra_target_clauses"]) == (
+            set(range(1, len(case["target_clauses"]) + 1)) - matched_target
+        ), case["case_id"]
+        assert set(case.get("paraphrased_target_clauses", [])) <= matched_target, case["case_id"]
 
 
 def test_usage_totals_require_each_successful_batch_to_report_the_field():
