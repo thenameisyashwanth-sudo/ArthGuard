@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .evaluation_adapter import load_evaluation_bundle
 from .semantic.alignment import AlignmentThresholds
 from .semantic.audit import Verifier, build_audit
 from .semantic.ingestion import (
@@ -53,9 +54,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="ArthGuard", lifespan=lifespan)
 origins = ["http://localhost:5173"]
-deployment_origin = os.environ.get("ARTHGUARD_FRONTEND_ORIGIN", "").strip()
-if deployment_origin.startswith(("https://", "http://")):
-    origins.append(deployment_origin)
+for candidate_origin in os.environ.get("ARTHGUARD_FRONTEND_ORIGIN", "").split(","):
+    deployment_origin = candidate_origin.strip().rstrip("/")
+    if deployment_origin.startswith(("https://", "http://")) and deployment_origin not in origins:
+        origins.append(deployment_origin)
 
 app.add_middleware(
     CORSMiddleware,
@@ -73,44 +75,10 @@ def health() -> dict[str, str]:
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _load_measured_artifact(path: Path, task: str) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    if task == "verification":
-        if data.get("status") != "measured":
-            return None
-        methods = data.get("methods")
-        if not isinstance(methods, list) or not methods:
-            return None
-        return data
-    if task == "alignment":
-        methods = data.get("methods")
-        if not isinstance(methods, list) or not methods:
-            return None
-        if data.get("status") == "awaiting_held_out_labels" or not data.get("dataset_id"):
-            return None
-        return data
-    return None
-
-
 @app.get("/api/evaluation")
 def evaluation() -> dict[str, Any]:
     """Return measured held-out evaluation artifacts when available, else null."""
-    alignment = _load_measured_artifact(
-        _REPO_ROOT / "evaluation" / "alignment" / "results.json",
-        "alignment",
-    )
-    verification = _load_measured_artifact(
-        _REPO_ROOT / "evaluation" / "verification" / "results.json",
-        "verification",
-    )
-    return {"alignment": alignment, "verification": verification}
+    return load_evaluation_bundle(_REPO_ROOT)
 
 
 @app.exception_handler(RequestValidationError)

@@ -18,6 +18,8 @@ This directory contains the reproducible offline evaluation dataset, runner, sta
 | `baseline_scores.json` | Per-case lexical and Param 2 cosine similarity scores across all 120 pairs. |
 | `baseline_outputs.json` | Per-case baseline binary predictions and deterministic verifier findings. |
 | `baseline_analysis.md` | Analysis of lexical and Param 2 baselines vs deterministic verification. |
+| `hybrid_evaluate.py` | End-to-end document-level hybrid evaluation runner exercising `build_audit()`, `Param2Client`, `assign_matches()`, `verify_pair()`, and `classify_rights()`, separating alignment failures from deterministic verification failures. |
+| `test_hybrid_evaluate.py` | Offline unit tests for `hybrid_evaluate.py` using mocked embeddings and CLI dry-run checks. |
 
 ## Metric Definitions
 
@@ -52,4 +54,12 @@ From repository root (`D:\BharatGen\ArthGuard`):
 
 # 4. Once Hariprasad provides measured end-to-end hybrid alignment + scores:
 .\.venv\Scripts\python.exe evaluation/verification/evaluate.py --mode hybrid --input path/to/scored_dataset.json --output evaluation/verification/results.json
+
+# 5. Run the end-to-end document-level hybrid pipeline runner (offline validation only):
+.\backend\.venv\Scripts\python.exe -m pytest -v evaluation/verification/test_hybrid_evaluate.py
+.\backend\.venv\Scripts\python.exe -m evaluation.verification.hybrid_evaluate --dataset datasets/alignment/held_out.json
+
+# 6. Run live end-to-end hybrid evaluation against Param 2 (when BHARATGEN_API_KEY is configured):
+# .\backend\.venv\Scripts\python.exe -m evaluation.verification.hybrid_evaluate --dataset datasets/alignment/calibration.json --live --output backend/.pytest_cache/hybrid_calibration_results.json
+# .\backend\.venv\Scripts\python.exe -m evaluation.verification.hybrid_evaluate --dataset datasets/alignment/held_out.json --live --output evaluation/verification/hybrid_held_out_results.json --outputs-file evaluation/verification/hybrid_held_out_outputs.json
 ```

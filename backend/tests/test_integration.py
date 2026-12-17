@@ -278,3 +278,151 @@ def test_extract_and_audit_error_handling(monkeypatch: pytest.MonkeyPatch) -> No
         },
     )
     assert empty_upstream.status_code == 502
+
+
+def test_evaluation_adapter_handles_measured_pending_and_malformed_artifacts(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify GET /api/evaluation adapts raw measured alignment/hybrid schemas and rejects pending/malformed ones."""
+    from pathlib import Path
+
+    from app.evaluation_adapter import (
+        adapt_alignment_artifact,
+        adapt_hybrid_artifact,
+        load_evaluation_bundle,
+    )
+
+    # 1. Pending / lexical-only / offline-mock artifacts must resolve to None
+    assert adapt_alignment_artifact({"dataset_id": "x", "status": "awaiting_held_out_labels"}) is None
+    assert (
+        adapt_alignment_artifact(
+            {
+                "dataset_id": "x",
+                "sample_counts": {"cases": 6},
+                "methods": {
+                    "lexical": {"status": "measured", "metrics": {"alignment_f1": 0.5}},
+                    "semantic": {"status": "live_not_enabled", "metrics": None},
+                },
+            }
+        )
+        is None
+    )
+    assert (
+        adapt_hybrid_artifact(
+            {
+                "status": "offline_mock_test",
+                "evaluation_scope": "document_level_end_to_end_hybrid",
+                "dataset_id": "x",
+                "sample_counts": {"total_cases": 2, "held_out_cases": 2},
+            }
+        )
+        is None
+    )
+    assert (
+        adapt_hybrid_artifact(
+            {
+                "status": "live_measured",
+                "evaluation_scope": "document_level_end_to_end_hybrid",
+                "dataset_id": "cal-only",
+                "split": "calibration",
+                "sample_counts": {"total_cases": 6, "calibration_cases": 6, "held_out_cases": 0},
+            }
+        )
+        is None
+    )
+    assert adapt_alignment_artifact({"dataset_id": "arthguard-calibration", "status": "measured"}) is None
+
+    # 2. Malformed JSON files on disk safely resolve to None
+    align_dir = tmp_path / "evaluation" / "alignment"
+    verif_dir = tmp_path / "evaluation" / "verification"
+    align_dir.mkdir(parents=True)
+    verif_dir.mkdir(parents=True)
+    (align_dir / "results.json").write_text("{broken json", encoding="utf-8")
+    (verif_dir / "results.json").write_text("[]", encoding="utf-8")
+    assert load_evaluation_bundle(Path(tmp_path)) == {"alignment": None, "verification": None}
+
+    # 3. Synthetic measured schemas adapt cleanly to EvaluationBundle
+    (align_dir / "results.json").write_text(
+        json.dumps(
+            {
+                "dataset_id": "synthetic-test-align",
+                "sample_counts": {"cases": 6, "source_clauses": 18, "target_clauses": 18, "gold_pairs": 16},
+                "held_out_description": "Synthetic alignment test",
+                "calibration_description": "Disjoint",
+                "methods": {
+                    "lexical": {
+                        "status": "measured",
+                        "thresholds": {"candidate_threshold": 0.05},
+                        "metrics": {
+                            "alignment_tp": 8,
+                            "alignment_fp": 2,
+                            "alignment_fn": 8,
+                            "alignment_precision": 0.8,
+                            "alignment_recall": 0.5,
+                            "alignment_f1": 0.6154,
+                            "omission_recall": 0.5,
+                            "elapsed_ms": 4.2,
+                        },
+                    },
+                    "semantic": {
+                        "status": "measured",
+                        "thresholds": {"candidate_threshold": 0.65},
+                        "metrics": {
+                            "alignment_tp": 15,
+                            "alignment_fp": 0,
+                            "alignment_fn": 1,
+                            "alignment_precision": 1.0,
+                            "alignment_recall": 0.9375,
+                            "alignment_f1": 0.9677,
+                            "omission_recall": 1.0,
+                            "elapsed_ms": 120.0,
+                        },
+                        "usage": {"total_tokens": 250},
+                    },
+                },
+                "limitations": ["Synthetic test artifact only."],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (verif_dir / "hybrid_held_out_results.json").write_text(
+        json.dumps(
+            {
+                "status": "live_measured",
+                "evaluation_scope": "document_level_end_to_end_hybrid",
+                "model": "param2-embedding",
+                "dataset_id": "synthetic-test-hybrid",
+                "split": "held-out",
+                "sample_counts": {
+                    "total_cases": 6,
+                    "calibration_cases": 0,
+                    "held_out_cases": 6,
+                    "ambiguous_pairs": 0,
+                },
+                "alignment_metrics": {"f1": 0.96, "omission_recall": 1.0},
+                "verification_metrics": {
+                    "discrepancy": {"tp": 2, "fp": 0, "fn": 1, "precision": 1.0, "recall": 0.6667, "f1": 0.8},
+                    "case_binary_discrepancy": {"no_discrepancy_false_positive_rate": 0.0},
+                    "exact_case_finding_set_accuracy": 0.8333,
+                    "per_type_metrics": {"AMOUNT_MISMATCH": {"tp": 1, "fp": 0, "fn": 0}},
+                },
+                "usage": {"total_tokens": 300},
+                "elapsed_ms": 140.5,
+                "limitations": ["Synthetic test artifact only."],
+                "measured_at": "2026-12-17T00:00:00+00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(main, "_REPO_ROOT", Path(tmp_path))
+    resp = _run_api("GET", "/api/evaluation")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["alignment"]["task"] == "alignment"
+    assert [m["method"] for m in body["alignment"]["methods"]] == ["lexical", "embedding_only"]
+    assert body["alignment"]["methods"][1]["tokens_used"] == 250
+    assert body["verification"]["task"] == "verification"
+    assert body["verification"]["methods"][0]["method"] == "hybrid"
+    assert body["verification"]["methods"][0]["f1"] == 0.8
+    assert body["verification"]["sample_counts"]["held_out_cases"] == 6
