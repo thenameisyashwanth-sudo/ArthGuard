@@ -1,39 +1,43 @@
 # ArthGuard V2 — Verification Evaluation (ArthLab)
 
-This directory contains the reproducible offline evaluation runner for comparing:
-1. **Embedding-only baseline** (using measured BharatGen Param 2 cosine similarities and a calibration-tuned threshold)
-2. **Hybrid verification** (`backend/app/verification/rules.py` deterministic rules over aligned pairs)
+This directory contains the reproducible offline evaluation dataset, runner, standalone deterministic metrics, error analysis, and pending end-to-end comparison contract for `backend/app/verification/`.
 
-## Policy on Benchmark Data and Metrics
+## Artifacts in This Directory
 
-- **No fabricated metrics:** Until Hariprasad's labelled held-out dataset and measured Param 2 cosine similarities are supplied, `results.json` remains explicitly marked `pending` with `methods: []`.
-- **Leakage prevention:** `calibration` and `held_out` splits must be separated by `document_id` (including all deterministic mutations of a document).
-- **Ambiguous cases:** Cases marked `is_ambiguous: true` (expecting `REVIEW_REQUIRED`) are counted and reported separately from binary discrepancy P/R/F1.
-- **Unit tests vs benchmarks:** Synthetic unit tests in `backend/tests/test_verification.py` verify rule logic and edge cases; they are never reported as held-out benchmark scores.
+| File | Purpose |
+|---|---|
+| `dataset.json` | Frozen 120-case synthetic bilingual dataset (`30` calibration, `90` held-out; disjoint `document_id` splits). |
+| `evaluate.py` | Reproducible CLI runner supporting `--mode standalone` (Y2.1 deterministic metrics + case outputs) and `--mode hybrid` (end-to-end Param 2 vs lexical vs hybrid comparison). |
+| `standalone_results.json` | Measured Y2.1 standalone deterministic verifier metrics (`verify_pair` + `classify_rights`) across calibration and held-out splits. |
+| `outputs.json` | Per-case actual verifier outputs and outcome tags for all 120 cases. |
+| `error_analysis.md` | Detailed root-cause error analysis across all 17 non-exact cases. |
+| `results.json` | Contract artifact for end-to-end Param 2 hybrid evaluation; remains explicitly `status: "pending"` until Hariprasad supplies Param 2 cosine scores and lexical baseline scores. |
+| `sample_schema.json` | Minimal record template showing the frozen schema including `embedding_similarity` and `lexical_similarity` fields. |
 
-## Input Dataset Format
+## Metric Definitions
 
-Provide a JSON list (or `.jsonl`) matching `sample_schema.json`. Each record supports:
-- `case_id` (string)
-- `document_id` (string, used to enforce calibration/held-out split separation)
-- `split`: `"calibration"` or `"held_out"`
-- `category`: `"amount" | "date" | "number" | "eligibility" | "equivalent" | "ambiguous"`
-- `source_text`, `target_text` (strings)
-- `source_language`, `target_language` (`"en"` or `"ta"`)
-- `expected_finding_type`: `"AMOUNT_MISMATCH" | "DATE_MISMATCH" | "NUMBER_MISMATCH" | "ELIGIBILITY_MISMATCH" | "REVIEW_REQUIRED" | null`
-- `is_ambiguous` (boolean, default `false`)
-- `embedding_similarity` (float in `[-1, 1]` or `null` if not yet measured)
+- **Binary Discrepancy P/R/F1 (`AMOUNT_MISMATCH`, `DATE_MISMATCH`, `NUMBER_MISMATCH`, `ELIGIBILITY_MISMATCH`):** Evaluated on non-ambiguous pairs; `REVIEW_REQUIRED` is tracked separately rather than counted as a confirmed discrepancy.
+- **Exact Finding-Set Accuracy:** Fraction of cases where `set(predicted_finding_types) == set(expected_finding_types)`.
+- **Equivalent-Pair False-Positive Rate:** Separated into confirmed discrepancy FP rate and `REVIEW_REQUIRED` over-flagging rate.
+- **Ambiguous-Case Review Detection Rate:** Fraction of `is_ambiguous: true` cases that emit `REVIEW_REQUIRED`.
 
-## Running the Evaluator
+## Dataset & Provenance Caveats
 
-From the repository root:
+- All 120 cases are **synthetic** (`"synthetic": true`), inspired by Indian public schemes (scholarships, admissions, welfare, recruitment, healthcare, public safety), Wikipedia, and general notices. None are attributed to official government publications.
+- Tamil examples carry `"bilingual_review_status": "pending_manual_tamil_review"` until independent human bilingual review occurs.
+- Standalone deterministic evaluation (`standalone_results.json`) must **not** be presented as end-to-end hybrid performance with Param 2 alignment.
+
+## Reproduction Commands
+
+From repository root (`D:\BharatGen\ArthGuard`):
 
 ```powershell
-# Generate pending status artifact when held-out dataset is not yet available
+# 1. Run standalone Y2.1 verification evaluation on the frozen 120-case dataset
+.\.venv\Scripts\python.exe evaluation/verification/evaluate.py --mode standalone --input evaluation/verification/dataset.json --output evaluation/verification/standalone_results.json --outputs-file evaluation/verification/outputs.json
+
+# 2. Verify pending hybrid results.json contract remains intact
 .\.venv\Scripts\python.exe evaluation/verification/evaluate.py --output evaluation/verification/results.json
 
-# Run full comparison once Hariprasad's labelled dataset (with measured embedding scores) is supplied
-.\.venv\Scripts\python.exe evaluation/verification/evaluate.py --input path/to/labelled_cases.json --output evaluation/verification/results.json
+# 3. Once Hariprasad provides measured Param 2 & lexical similarity scores on dataset.json:
+.\.venv\Scripts\python.exe evaluation/verification/evaluate.py --mode hybrid --input path/to/scored_dataset.json --output evaluation/verification/results.json
 ```
-
-To display measured results in the ArthLab UI (`frontend/`), copy `evaluation/verification/results.json` to `frontend/public/evaluation/verification.json` only after running on an actual held-out dataset.

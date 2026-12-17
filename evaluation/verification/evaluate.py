@@ -1,8 +1,12 @@
 """Reproducible offline evaluation runner for ArthGuard V2 deterministic verification.
 
-Compares an embedding-only discrepancy baseline (when actual Param 2 cosine scores
-are supplied) against hybrid deterministic verification (`verify_pair`) on the same
-labelled held-out pairs. Never fabricates embedding scores or benchmark metrics.
+Supports:
+1. Standalone deterministic rule evaluation (Y2.1) across calibration and held-out
+   splits, emitting split metrics, category-wise breakdown, exact finding-set
+   accuracy, equivalent-pair false-positive rates, ambiguous-case review rates,
+   and per-case actual outputs (without fabricating Param 2 / lexical baselines).
+2. Hybrid vs Param 2 embedding-only & lexical baseline comparison once actual
+   measured similarity scores are supplied in the frozen dataset.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ _BACKEND_DIR = _REPO_ROOT / "backend"
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from app.verification.rules import verify_pair  # noqa: E402
+from app.verification.rules import classify_rights, verify_pair  # noqa: E402
 
 DISCREPANCY_TYPES = {
     "AMOUNT_MISMATCH",
@@ -65,11 +69,57 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     return data
 
 
-def tune_embedding_threshold(calibration_cases: list[dict[str, Any]]) -> float | None:
-    """Tune a cutoff on calibration pairs with measured embedding_similarity scores.
+def validate_dataset(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Validate uniqueness, split isolation by document_id, and required keys."""
+    seen_ids: set[str] = set()
+    dup_ids: list[str] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    dup_pairs: list[str] = []
 
-    Predicts discrepancy when similarity < threshold. Maximizes binary discrepancy F1.
-    """
+    cal_docs: set[str] = set()
+    held_docs: set[str] = set()
+
+    for case in cases:
+        cid = str(case.get("case_id", ""))
+        if cid in seen_ids:
+            dup_ids.append(cid)
+        seen_ids.add(cid)
+
+        pair = (case.get("source_text", ""), case.get("target_text", ""))
+        if pair in seen_pairs:
+            dup_pairs.append(cid)
+        seen_pairs.add(pair)
+
+        doc_id = case.get("document_id")
+        if doc_id:
+            if case.get("split") == "calibration":
+                cal_docs.add(str(doc_id))
+            else:
+                held_docs.add(str(doc_id))
+
+    overlap_docs = sorted(cal_docs & held_docs)
+    return {
+        "total_cases": len(cases),
+        "duplicate_case_ids": dup_ids,
+        "duplicate_pairs": dup_pairs,
+        "calibration_document_count": len(cal_docs),
+        "held_out_document_count": len(held_docs),
+        "split_document_overlap": overlap_docs,
+        "is_clean": not dup_ids and not dup_pairs and not overlap_docs,
+    }
+
+
+def _expected_types_for_case(case: dict[str, Any]) -> list[str]:
+    if isinstance(case.get("expected_finding_types"), list):
+        return [str(x) for x in case["expected_finding_types"]]
+    single = case.get("expected_finding_type")
+    if isinstance(single, str) and single:
+        return [single]
+    return []
+
+
+def tune_embedding_threshold(calibration_cases: list[dict[str, Any]]) -> float | None:
+    """Tune a cutoff on calibration pairs with measured embedding_similarity scores."""
     usable = [
         c
         for c in calibration_cases
@@ -88,7 +138,8 @@ def tune_embedding_threshold(calibration_cases: list[dict[str, Any]]) -> float |
     for threshold in sorted(set(candidates)):
         tp = fp = fn = 0
         for case in usable:
-            expected_mismatch = case.get("expected_finding_type") in DISCREPANCY_TYPES
+            expected_set = set(_expected_types_for_case(case))
+            expected_mismatch = bool(expected_set & DISCREPANCY_TYPES)
             pred_mismatch = float(case["embedding_similarity"]) < threshold
             if pred_mismatch and expected_mismatch:
                 tp += 1
@@ -103,6 +154,281 @@ def tune_embedding_threshold(calibration_cases: list[dict[str, Any]]) -> float |
             best_threshold = threshold
 
     return best_threshold
+
+
+def evaluate_split_standalone(split_cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Run deterministic verify_pair + classify_rights on one split and compute metrics."""
+    evaluable = [c for c in split_cases if not c.get("is_ambiguous", False)]
+    ambiguous = [c for c in split_cases if c.get("is_ambiguous", False)]
+
+    tp = fp = fn = 0
+    exact_non_ambig = 0
+    exact_all = 0
+
+    eq_total = 0
+    eq_confirmed_fp = 0
+    eq_review_overflag = 0
+
+    ambig_review_hits = 0
+    ambig_confirmed_fp = 0
+
+    cat_stats: dict[str, dict[str, int]] = {}
+    per_type_counts: dict[str, dict[str, int]] = {
+        ftype: {"tp": 0, "fp": 0, "fn": 0} for ftype in sorted(DISCREPANCY_TYPES)
+    }
+
+    records: list[dict[str, Any]] = []
+
+    t0 = time.perf_counter()
+    for case in split_cases:
+        src_text = case["source_text"]
+        tgt_text = case["target_text"]
+        src_lang = case.get("source_language", "en")
+        tgt_lang = case.get("target_language", "ta")
+        doc_type = case.get("document_type", "government")
+        cat = str(case.get("category", "unknown"))
+        is_ambig = bool(case.get("is_ambiguous", False))
+
+        findings = verify_pair(src_text, tgt_text, src_lang, tgt_lang)
+        rights_impacts = [
+            classify_rights(src_text, tgt_text, f["type"], doc_type)
+            for f in findings
+        ]
+
+        predicted_all = sorted({f["type"] for f in findings})
+        predicted_discrepancies = sorted(
+            {f["type"] for f in findings if f["type"] in DISCREPANCY_TYPES}
+        )
+        predicted_review = "REVIEW_REQUIRED" in predicted_all
+
+        expected_all = sorted(set(_expected_types_for_case(case)))
+        expected_discrepancies = sorted(
+            {t for t in expected_all if t in DISCREPANCY_TYPES}
+        )
+        expected_review = bool(case.get("expected_review_required", is_ambig))
+
+        is_exact = predicted_all == expected_all
+        if is_exact:
+            exact_all += 1
+
+        if cat not in cat_stats:
+            cat_stats[cat] = {
+                "total": 0,
+                "exact_matches": 0,
+                "tp": 0,
+                "fp": 0,
+                "fn": 0,
+                "review_required_count": 0,
+            }
+        cat_stats[cat]["total"] += 1
+        if is_exact:
+            cat_stats[cat]["exact_matches"] += 1
+        if predicted_review:
+            cat_stats[cat]["review_required_count"] += 1
+
+        if is_ambig:
+            if predicted_review:
+                ambig_review_hits += 1
+            if predicted_discrepancies:
+                ambig_confirmed_fp += 1
+            if is_exact:
+                outcome = "exact_match"
+            elif predicted_discrepancies and not predicted_review:
+                outcome = "false_positive_instead_of_review"
+            elif not predicted_review:
+                outcome = "missed_review_on_ambiguous"
+            else:
+                outcome = "review_plus_extra_flag"
+        else:
+            if is_exact:
+                exact_non_ambig += 1
+
+            expected_has_disc = bool(expected_discrepancies)
+            pred_has_disc = bool(predicted_discrepancies)
+
+            if not expected_has_disc:
+                eq_total += 1
+                if pred_has_disc:
+                    eq_confirmed_fp += 1
+                if predicted_review:
+                    eq_review_overflag += 1
+
+            if expected_has_disc and pred_has_disc:
+                tp += 1
+                cat_stats[cat]["tp"] += 1
+            elif not expected_has_disc and pred_has_disc:
+                fp += 1
+                cat_stats[cat]["fp"] += 1
+            elif expected_has_disc and not pred_has_disc:
+                fn += 1
+                cat_stats[cat]["fn"] += 1
+
+            for ftype in DISCREPANCY_TYPES:
+                in_exp = ftype in expected_discrepancies
+                in_pred = ftype in predicted_discrepancies
+                if in_exp and in_pred:
+                    per_type_counts[ftype]["tp"] += 1
+                elif not in_exp and in_pred:
+                    per_type_counts[ftype]["fp"] += 1
+                elif in_exp and not in_pred:
+                    per_type_counts[ftype]["fn"] += 1
+
+            if is_exact:
+                outcome = "exact_match"
+            elif not expected_has_disc and pred_has_disc:
+                outcome = "false_positive_on_equivalent"
+            elif not expected_has_disc and predicted_review:
+                outcome = "review_overflag_on_equivalent"
+            elif expected_has_disc and predicted_review and not pred_has_disc:
+                outcome = "uncertain_fallback_on_discrepancy"
+            elif expected_has_disc and not pred_has_disc:
+                outcome = "missed_discrepancy"
+            else:
+                outcome = "type_mismatch_or_extra_finding"
+
+        records.append(
+            {
+                "case_id": case["case_id"],
+                "document_id": case.get("document_id"),
+                "split": case.get("split", "held_out"),
+                "category": cat,
+                "source_language": src_lang,
+                "target_language": tgt_lang,
+                "document_type": doc_type,
+                "source_text": src_text,
+                "target_text": tgt_text,
+                "expected_finding_types": expected_all,
+                "expected_review_required": expected_review,
+                "predicted_findings": findings,
+                "predicted_rights_impacts": rights_impacts,
+                "predicted_finding_types": predicted_all,
+                "predicted_review_required": predicted_review,
+                "exact_match": is_exact,
+                "outcome": outcome,
+                "rationale": case.get("rationale", ""),
+            }
+        )
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    overall_prf = _compute_prf(tp, fp, fn)
+
+    category_metrics: dict[str, Any] = {}
+    for cat, stats in sorted(cat_stats.items()):
+        entry: dict[str, Any] = {
+            "total": stats["total"],
+            "exact_matches": stats["exact_matches"],
+            "exact_finding_set_accuracy": _safe_div(
+                stats["exact_matches"], stats["total"]
+            ),
+            "review_required_count": stats["review_required_count"],
+        }
+        if cat in {"amount", "date", "number", "eligibility"}:
+            entry.update(_compute_prf(stats["tp"], stats["fp"], stats["fn"]))
+        elif cat == "equivalent":
+            entry["confirmed_discrepancy_fp_rate"] = _safe_div(
+                eq_confirmed_fp, eq_total
+            )
+            entry["review_overflag_rate"] = _safe_div(eq_review_overflag, eq_total)
+        elif cat == "ambiguous":
+            entry["review_detection_rate"] = _safe_div(
+                ambig_review_hits, len(ambiguous)
+            )
+            entry["confirmed_discrepancy_fp_count"] = ambig_confirmed_fp
+        category_metrics[cat] = entry
+
+    per_type_metrics = {
+        ftype: _compute_prf(c["tp"], c["fp"], c["fn"])
+        for ftype, c in per_type_counts.items()
+    }
+
+    summary = {
+        "sample_counts": {
+            "total_cases": len(split_cases),
+            "non_ambiguous_cases": len(evaluable),
+            "equivalent_cases": eq_total,
+            "ambiguous_cases": len(ambiguous),
+        },
+        "binary_discrepancy_metrics": overall_prf,
+        "exact_finding_set_accuracy_non_ambiguous": _safe_div(
+            exact_non_ambig, len(evaluable)
+        ),
+        "exact_finding_set_accuracy_all": _safe_div(exact_all, len(split_cases)),
+        "equivalent_pair_confirmed_fp_rate": _safe_div(eq_confirmed_fp, eq_total),
+        "equivalent_pair_review_overflag_rate": _safe_div(eq_review_overflag, eq_total),
+        "ambiguous_case_review_detection_rate": _safe_div(
+            ambig_review_hits, len(ambiguous)
+        ),
+        "ambiguous_case_confirmed_fp_count": ambig_confirmed_fp,
+        "per_finding_type_metrics": per_type_metrics,
+        "category_metrics": category_metrics,
+        "latency_ms": elapsed_ms,
+    }
+
+    return {"summary": summary, "records": records}
+
+
+def run_standalone_evaluation(
+    cases: list[dict[str, Any]], *, dataset_id: str
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Produce standalone deterministic evaluation report and per-case output log."""
+    validation = validate_dataset(cases)
+    cal_cases = [c for c in cases if c.get("split") == "calibration"]
+    held_cases = [c for c in cases if c.get("split", "held_out") == "held_out"]
+
+    cal_eval = evaluate_split_standalone(cal_cases) if cal_cases else None
+    held_eval = evaluate_split_standalone(held_cases) if held_cases else None
+
+    all_records: list[dict[str, Any]] = []
+    if cal_eval:
+        all_records.extend(cal_eval["records"])
+    if held_eval:
+        all_records.extend(held_eval["records"])
+
+    has_embedding_scores = all(
+        isinstance(c.get("embedding_similarity"), (int, float)) for c in cases
+    ) and bool(cases)
+    has_lexical_scores = all(
+        isinstance(c.get("lexical_similarity"), (int, float)) for c in cases
+    ) and bool(cases)
+
+    report = {
+        "evaluation_scope": "standalone_deterministic_verifier",
+        "note": (
+            "Standalone deterministic verification metrics only (verify_pair + classify_rights). "
+            "Must NOT be presented as end-to-end Param 2 hybrid alignment performance."
+        ),
+        "dataset_id": dataset_id,
+        "dataset_validation": validation,
+        "splits": {
+            "calibration": cal_eval["summary"] if cal_eval else None,
+            "held_out": held_eval["summary"] if held_eval else None,
+        },
+        "comparison_baselines": {
+            "lexical_baseline": {
+                "status": "measured" if has_lexical_scores else "pending",
+                "reason": None
+                if has_lexical_scores
+                else "Awaiting lexical token-overlap baseline scores.",
+            },
+            "param2_embedding_only": {
+                "status": "measured" if has_embedding_scores else "pending",
+                "reason": None
+                if has_embedding_scores
+                else "Awaiting measured BharatGen Param 2 cosine similarity scores.",
+            },
+            "arthguard_hybrid_end_to_end": {
+                "status": "pending",
+                "reason": "Pending integration with Hariprasad's Param 2 semantic alignment outputs.",
+            },
+        },
+        "limitations": [
+            "All 120 cases are synthetic examples authored for evaluation; none represent official government notices.",
+            "Tamil examples carry bilingual_review_status='pending_manual_tamil_review' until independent human validation.",
+            "Standalone evaluation assumes matched clause pairs and does not measure upstream Param 2 alignment errors.",
+        ],
+        "measured_at": datetime.now(timezone.utc).isoformat(),
+    }
+    return report, all_records
 
 
 def evaluate_cases(
@@ -147,8 +473,9 @@ def evaluate_cases(
         predicted_types = {
             f["type"] for f in findings if f["type"] in DISCREPANCY_TYPES
         }
-        expected_type = case.get("expected_finding_type")
-        expected_is_mismatch = expected_type in DISCREPANCY_TYPES
+        expected_set = set(_expected_types_for_case(case))
+        expected_discrepancies = expected_set & DISCREPANCY_TYPES
+        expected_is_mismatch = bool(expected_discrepancies)
 
         if not expected_is_mismatch:
             unchanged_total += 1
@@ -163,11 +490,11 @@ def evaluate_cases(
             hyb_fn += 1
 
         for ftype in DISCREPANCY_TYPES:
-            if expected_type == ftype and ftype in predicted_types:
+            if ftype in expected_discrepancies and ftype in predicted_types:
                 per_type[ftype]["tp"] += 1
-            elif expected_type != ftype and ftype in predicted_types:
+            elif ftype not in expected_discrepancies and ftype in predicted_types:
                 per_type[ftype]["fp"] += 1
-            elif expected_type == ftype and ftype not in predicted_types:
+            elif ftype in expected_discrepancies and ftype not in predicted_types:
                 per_type[ftype]["fn"] += 1
 
     ambiguous_review_hits = 0
@@ -203,7 +530,6 @@ def evaluate_cases(
 
     methods: list[dict[str, Any]] = []
 
-    # Embedding-only baseline on the SAME held-out cases (only if measured scores exist)
     held_with_scores = [
         c
         for c in evaluable_held
@@ -216,7 +542,7 @@ def evaluate_cases(
             else tune_embedding_threshold(cal_cases)
         )
         if threshold is None:
-            threshold = 0.90  # fallback only if no calibration split was supplied
+            threshold = 0.90
             threshold_note = "Default cutoff 0.90 used (no calibration scores provided)."
         else:
             threshold_note = f"Calibration-tuned cosine cutoff = {threshold:.4f}."
@@ -224,7 +550,9 @@ def evaluate_cases(
         emb_tp = emb_fp = emb_fn = 0
         emb_unchanged_fp = 0
         for case in evaluable_held:
-            expected_mismatch = case.get("expected_finding_type") in DISCREPANCY_TYPES
+            expected_mismatch = bool(
+                set(_expected_types_for_case(case)) & DISCREPANCY_TYPES
+            )
             pred_mismatch = float(case["embedding_similarity"]) < threshold
             if pred_mismatch and expected_mismatch:
                 emb_tp += 1
@@ -276,7 +604,9 @@ def evaluate_cases(
     }
     per_type_counts = {
         ftype: sum(
-            1 for c in evaluable_held if c.get("expected_finding_type") == ftype
+            1
+            for c in evaluable_held
+            if ftype in _expected_types_for_case(c)
         )
         for ftype in sorted(DISCREPANCY_TYPES)
     }
@@ -358,7 +688,7 @@ def main(argv: list[str] | None = None) -> int:
         "--input",
         type=Path,
         default=None,
-        help="Path to labelled JSON/JSONL dataset. If omitted, writes pending status JSON.",
+        help="Path to labelled JSON/JSONL dataset.",
     )
     parser.add_argument(
         "--output",
@@ -367,10 +697,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to write evaluation JSON output.",
     )
     parser.add_argument(
+        "--mode",
+        choices=["hybrid", "standalone"],
+        default="hybrid",
+        help="Use 'standalone' for Y2.1 deterministic-only metrics + per-case outputs; 'hybrid' for Param 2 comparison.",
+    )
+    parser.add_argument(
+        "--outputs-file",
+        type=Path,
+        default=Path(__file__).with_name("outputs.json"),
+        help="Path to write per-case verification outputs in standalone mode.",
+    )
+    parser.add_argument(
         "--dataset-id",
         type=str,
-        default="arthguard-v2-verification-heldout",
-        help="Dataset identifier recorded in results.json.",
+        default="arthguard-v2-verification-synthetic-120",
+        help="Dataset identifier recorded in output JSON.",
     )
     parser.add_argument(
         "--calibration-threshold",
@@ -379,6 +721,29 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional explicit cosine cutoff for the embedding-only baseline.",
     )
     args = parser.parse_args(argv)
+
+    if args.mode == "standalone":
+        if args.input is None or not args.input.exists():
+            raise FileNotFoundError(
+                f"Standalone mode requires an existing --input dataset: {args.input}"
+            )
+        cases = load_cases(args.input)
+        report, records = run_standalone_evaluation(cases, dataset_id=args.dataset_id)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        args.outputs_file.parent.mkdir(parents=True, exist_ok=True)
+        args.outputs_file.write_text(
+            json.dumps(records, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        print(
+            f"Wrote standalone verification metrics to {args.output} and "
+            f"{len(records)} case outputs to {args.outputs_file}"
+        )
+        return 0
 
     if args.input is None or not args.input.exists():
         reason = (
