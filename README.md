@@ -30,7 +30,7 @@ The backend sends clause strings to BharatGen `POST {BHARATGEN_BASE_URL}/embeddi
 From the repository root, run the lexical baseline and opt into real Param 2 requests with `--live`. The input must contain approved, human-labelled held-out clauses.
 
 ```powershell
-.\backend\.venv\Scripts\python.exe -m evaluation.alignment.run --dataset datasets/held_out.json --output evaluation/alignment/results.json --live
+.\backend\.venv\Scripts\python.exe -m evaluation.alignment.run --dataset datasets/alignment/held_out.json --output evaluation/alignment/results.json --live
 .\backend\.venv\Scripts\python.exe -m pytest -q evaluation/alignment/test_run.py
 ```
 
@@ -39,3 +39,5 @@ The dataset JSON has `dataset_id`, `held_out_description`, `calibration_descript
 Use `--lexical-thresholds CANDIDATE CONFIDENT MARGIN` and `--semantic-thresholds CANDIDATE CONFIDENT MARGIN` to record values chosen on calibration data. The runner compares Unicode token Jaccard overlap with Param 2 cosine similarity under the same assignment algorithm. It reports micro-averaged precision, recall, F1 and source omission recall. Uncertain predictions do not earn match or omission credit. Undefined metrics are null. The committed results file records measurement availability. [Alignment results](evaluation/alignment/results.json)
 
 Lexical overlap has limited signal across distinct scripts. One-to-one alignment can undercount split or merged clauses. Factual agreement requires separate review of the findings and evidence.
+
+The repository includes separate synthetic calibration and held-out splits with authored labels. Independent bilingual review is pending. [Alignment dataset](datasets/alignment/README.md)
