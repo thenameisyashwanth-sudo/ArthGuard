@@ -1,0 +1,15 @@
+[
+  {
+    "case_id": "example-001",
+    "document_id": "doc-template-01",
+    "split": "held_out",
+    "category": "amount",
+    "source_text": "The annual scholarship is Rs. 50,000.",
+    "target_text": "வருடாந்திர உதவித்தொகை ரூ. 5,000 ஆகும்.",
+    "source_language": "en",
+    "target_language": "ta",
+    "expected_finding_type": "AMOUNT_MISMATCH",
+    "is_ambiguous": false,
+    "embedding_similarity": null
+  }
+]
