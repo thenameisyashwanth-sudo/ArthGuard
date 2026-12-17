@@ -13,6 +13,11 @@ This directory contains the reproducible offline evaluation dataset, runner, sta
 | `error_analysis.md` | Detailed root-cause error analysis across all 17 non-exact cases. |
 | `results.json` | Contract artifact for end-to-end Param 2 hybrid evaluation; remains explicitly `status: "pending"` until Hariprasad supplies Param 2 cosine scores and lexical baseline scores. |
 | `sample_schema.json` | Minimal record template showing the frozen schema including `embedding_similarity` and `lexical_similarity` fields. |
+| `baseline_evaluate.py` | Y2.2 paired-clause baseline runner comparing lexical (token Jaccard, char 3-gram), BharatGen Param 2 (`param2-embedding`), and deterministic `verify_pair` on the frozen 120-case dataset. |
+| `baseline_results.json` | Measured Y2.2 baseline comparison metrics, subgroup breakdowns, and similarity distributions. |
+| `baseline_scores.json` | Per-case lexical and Param 2 cosine similarity scores across all 120 pairs. |
+| `baseline_outputs.json` | Per-case baseline binary predictions and deterministic verifier findings. |
+| `baseline_analysis.md` | Analysis of lexical and Param 2 baselines vs deterministic verification. |
 
 ## Metric Definitions
 
@@ -25,7 +30,7 @@ This directory contains the reproducible offline evaluation dataset, runner, sta
 
 - All 120 cases are **synthetic** (`"synthetic": true`), inspired by Indian public schemes (scholarships, admissions, welfare, recruitment, healthcare, public safety), Wikipedia, and general notices. None are attributed to official government publications.
 - Tamil examples carry `"bilingual_review_status": "pending_manual_tamil_review"` until independent human bilingual review occurs.
-- Standalone deterministic evaluation (`standalone_results.json`) must **not** be presented as end-to-end hybrid performance with Param 2 alignment.
+- **Semantic similarity vs. factual consistency:** High embedding cosine similarity (`param2-embedding`) measures semantic topic proximity, **not** factual or numerical equivalence. Standalone deterministic evaluation (`standalone_results.json`) and paired-clause baseline comparisons (`baseline_results.json`) must **not** be presented as full-document alignment quality or end-to-end hybrid performance (`results.json` remains `pending`).
 
 ## Reproduction Commands
 
@@ -38,6 +43,13 @@ From repository root (`D:\BharatGen\ArthGuard`):
 # 2. Verify pending hybrid results.json contract remains intact
 .\.venv\Scripts\python.exe evaluation/verification/evaluate.py --output evaluation/verification/results.json
 
-# 3. Once Hariprasad provides measured Param 2 & lexical similarity scores on dataset.json:
+# 3. Run Y2.2 paired-clause lexical + Param 2 embedding baselines (set BHARATGEN_API_KEY in PowerShell first for Param 2)
+# $env:BHARATGEN_API_KEY = "<your-key>"
+.\.venv\Scripts\python.exe evaluation/verification/baseline_evaluate.py
+
+# 3b. Recompute metrics offline from saved baseline_scores.json without making API calls
+.\.venv\Scripts\python.exe evaluation/verification/baseline_evaluate.py --from-scores-file evaluation/verification/baseline_scores.json
+
+# 4. Once Hariprasad provides measured end-to-end hybrid alignment + scores:
 .\.venv\Scripts\python.exe evaluation/verification/evaluate.py --mode hybrid --input path/to/scored_dataset.json --output evaluation/verification/results.json
 ```
