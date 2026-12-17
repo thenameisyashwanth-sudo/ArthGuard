@@ -7,6 +7,23 @@ from scipy.optimize import linear_sum_assignment
 
 from .vectors import normalize_rows
 
+DEFAULT_CANDIDATE_THRESHOLD = 0.65
+DEFAULT_CONFIDENT_THRESHOLD = 0.80
+DEFAULT_AMBIGUITY_MARGIN = 0.03
+
+
+@dataclass(frozen=True)
+class AlignmentThresholds:
+    candidate_threshold: float = DEFAULT_CANDIDATE_THRESHOLD
+    confident_threshold: float = DEFAULT_CONFIDENT_THRESHOLD
+    ambiguity_margin: float = DEFAULT_AMBIGUITY_MARGIN
+
+    def __post_init__(self) -> None:
+        if not -1 <= self.candidate_threshold <= self.confident_threshold <= 1:
+            raise ValueError("Thresholds must satisfy -1 <= candidate <= confident <= 1.")
+        if not 0 <= self.ambiguity_margin <= 2:
+            raise ValueError("Ambiguity margin must be between 0 and 2.")
+
 
 @dataclass(frozen=True)
 class Alignment:
@@ -34,15 +51,12 @@ def cosine_matrix(source: ArrayLike, target: ArrayLike) -> NDArray[np.float64]:
 def assign_matches(
     similarities: ArrayLike,
     *,
-    candidate_threshold: float = 0.65,
-    confident_threshold: float = 0.80,
-    ambiguity_margin: float = 0.03,
+    candidate_threshold: float = DEFAULT_CANDIDATE_THRESHOLD,
+    confident_threshold: float = DEFAULT_CONFIDENT_THRESHOLD,
+    ambiguity_margin: float = DEFAULT_AMBIGUITY_MARGIN,
 ) -> list[Alignment]:
     """Return one row per source in order, then remaining targets in order."""
-    if not -1 <= candidate_threshold <= confident_threshold <= 1:
-        raise ValueError("Thresholds must satisfy -1 <= candidate <= confident <= 1.")
-    if not 0 <= ambiguity_margin <= 2:
-        raise ValueError("Ambiguity margin must be between 0 and 2.")
+    AlignmentThresholds(candidate_threshold, confident_threshold, ambiguity_margin)
 
     scores = np.asarray(similarities, dtype=np.float64)
     if scores.ndim != 2 or not np.all((scores >= -1) & (scores <= 1)):
