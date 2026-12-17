@@ -1,8 +1,10 @@
+import json
 import os
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager
 from importlib import import_module
-from typing import Annotated
+from pathlib import Path
+from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -66,6 +68,49 @@ app.add_middleware(
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_measured_artifact(path: Path, task: str) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if task == "verification":
+        if data.get("status") != "measured":
+            return None
+        methods = data.get("methods")
+        if not isinstance(methods, list) or not methods:
+            return None
+        return data
+    if task == "alignment":
+        methods = data.get("methods")
+        if not isinstance(methods, list) or not methods:
+            return None
+        if data.get("status") == "awaiting_held_out_labels" or not data.get("dataset_id"):
+            return None
+        return data
+    return None
+
+
+@app.get("/api/evaluation")
+def evaluation() -> dict[str, Any]:
+    """Return measured held-out evaluation artifacts when available, else null."""
+    alignment = _load_measured_artifact(
+        _REPO_ROOT / "evaluation" / "alignment" / "results.json",
+        "alignment",
+    )
+    verification = _load_measured_artifact(
+        _REPO_ROOT / "evaluation" / "verification" / "results.json",
+        "verification",
+    )
+    return {"alignment": alignment, "verification": verification}
 
 
 @app.exception_handler(RequestValidationError)

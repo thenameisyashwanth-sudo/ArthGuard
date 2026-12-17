@@ -72,7 +72,7 @@ function EvaluationArtifactPanel({
   title: string;
   artifact: EvaluationResultArtifact | null;
 }) {
-  if (!artifact) {
+  if (!artifact || artifact.methods.length === 0) {
     return (
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">

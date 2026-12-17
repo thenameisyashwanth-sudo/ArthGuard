@@ -181,3 +181,100 @@ def test_real_verifier_wikipedia_mode_nulls_rights_and_downgrades_severity(
         for finding in row["findings"]:
             assert finding["rights_impact"] is None
             assert finding["severity"] != "high"
+
+
+def test_evaluation_endpoint_returns_null_for_pending_benchmarks() -> None:
+    """GET /api/evaluation must return null entries while held-out benchmarks are pending."""
+    response = _run_api(
+        "GET",
+        "/api/evaluation",
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert response.json() == {"alignment": None, "verification": None}
+
+
+def test_extract_and_audit_error_handling(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify explicit HTTP error codes for unreadable/oversize PDFs and upstream 429/empty payloads."""
+    import pymupdf
+
+    # 1. Non-PDF bytes -> 400
+    non_pdf = _run_api(
+        "POST",
+        "/api/extract",
+        files={"file": ("notes.txt", b"not a pdf at all", "application/pdf")},
+    )
+    assert non_pdf.status_code == 400
+
+    # 2. Empty file -> 400
+    empty_pdf = _run_api(
+        "POST",
+        "/api/extract",
+        files={"file": ("empty.pdf", b"", "application/pdf")},
+    )
+    assert empty_pdf.status_code == 400
+
+    # 3. Scanned/blank PDF with no selectable text -> 400
+    doc = pymupdf.open()
+    doc.new_page()
+    blank_pdf_bytes = doc.tobytes()
+    scanned_pdf = _run_api(
+        "POST",
+        "/api/extract",
+        files={"file": ("scanned.pdf", blank_pdf_bytes, "application/pdf")},
+    )
+    assert scanned_pdf.status_code == 400
+    assert "no selectable text" in scanned_pdf.json()["detail"].lower()
+
+    # 4. Upstream 429 rate-limit / empty data -> sanitized 502
+    def handle_429(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"error": "rate_limited"})
+
+    def from_env_429(cls):
+        return cls(
+            "sk-integration-test",
+            "https://param2.test/v1",
+            max_attempts=1,
+            transport=httpx.MockTransport(handle_429),
+        )
+
+    monkeypatch.setattr(Param2Client, "from_env", classmethod(from_env_429))
+    rate_limited = _run_api(
+        "POST",
+        "/api/audit",
+        json={
+            "source_text": "Scholarship is Rs. 50,000.",
+            "target_text": "உதவித்தொகை ரூ. 50,000.",
+            "source_language": "en",
+            "target_language": "ta",
+            "document_type": "government",
+        },
+    )
+    assert rate_limited.status_code == 502
+    assert "sk-integration-test" not in rate_limited.text
+
+    def handle_empty_data(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": []})
+
+    def from_env_empty(cls):
+        return cls(
+            "sk-integration-test",
+            "https://param2.test/v1",
+            max_attempts=1,
+            transport=httpx.MockTransport(handle_empty_data),
+        )
+
+    monkeypatch.setattr(Param2Client, "from_env", classmethod(from_env_empty))
+    empty_upstream = _run_api(
+        "POST",
+        "/api/audit",
+        json={
+            "source_text": "Scholarship is Rs. 50,000.",
+            "target_text": "உதவித்தொகை ரூ. 50,000.",
+            "source_language": "en",
+            "target_language": "ta",
+            "document_type": "government",
+        },
+    )
+    assert empty_upstream.status_code == 502
