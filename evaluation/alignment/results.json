@@ -1,0 +1,27 @@
+{
+  "dataset_id": null,
+  "dataset_sha256": null,
+  "sample_counts": null,
+  "held_out_description": null,
+  "calibration_description": null,
+  "calibration_group_ids": null,
+  "methods": {
+    "lexical": {
+      "status": "awaiting_held_out_labels",
+      "thresholds": {"candidate_threshold": 0.05, "confident_threshold": 0.2, "ambiguity_margin": 0.03},
+      "metrics": null,
+      "usage": null
+    },
+    "semantic": {
+      "status": "awaiting_held_out_labels",
+      "thresholds": {"candidate_threshold": 0.65, "confident_threshold": 0.8, "ambiguity_margin": 0.03},
+      "metrics": null,
+      "usage": null
+    }
+  },
+  "limitations": [
+    "No human-labelled held-out cases were supplied.",
+    "Thresholds are engineering defaults without calibration on this repository.",
+    "No benchmark methods have been measured on held-out data."
+  ]
+}
