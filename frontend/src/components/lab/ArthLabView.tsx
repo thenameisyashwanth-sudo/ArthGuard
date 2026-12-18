@@ -1,8 +1,9 @@
-import { Beaker, Clock, FileCheck2 } from 'lucide-react';
+import { Clock, FileCheck2 } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import {
-  Badge,
+  Metadata,
   Card,
+  Disclosure,
   CardContent,
   CardHeader,
 } from '@/components/ui/primitives';
@@ -78,11 +79,11 @@ function EvaluationArtifactPanel({
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-saffron" aria-hidden="true" />
-            <h3 className="font-serif text-base font-semibold text-ink">
+            <h3 className="text-base font-semibold text-ink">
               {title}
             </h3>
           </div>
-          <Badge variant="saffron">Evaluation pending</Badge>
+          <Metadata>Evaluation pending</Metadata>
         </CardHeader>
         <CardContent className="text-sm text-muted">
           {title.startsWith('Alignment')
@@ -100,20 +101,29 @@ function EvaluationArtifactPanel({
         <div className="flex items-center gap-2">
           <FileCheck2 className="h-4 w-4 text-emerald" aria-hidden="true" />
           <div>
-            <h3 className="font-serif text-base font-semibold text-ink">
+            <h3 className="text-base font-semibold text-ink">
               {title}
             </h3>
-            <p className="text-xs text-muted">
-              Dataset: <code className="font-mono">{artifact.dataset_id}</code>{' '}
-              · Held-out samples: {artifact.sample_counts.held_out_cases}{' '}
-              (Total: {artifact.sample_counts.total_cases})
-            </p>
+
           </div>
         </div>
-        <Badge variant="emerald">Measured Results</Badge>
+        <Metadata>Measured results</Metadata>
       </CardHeader>
 
       <CardContent className="space-y-4">
+        <Disclosure title="Dataset and methodology">
+            <p className="text-xs text-muted">
+              Dataset: <code>{artifact.dataset_id}</code>{' '}
+              · Held-out samples: {artifact.sample_counts.held_out_cases}{' '}
+              (Total: {artifact.sample_counts.total_cases})
+            </p>
+        {(artifact.held_out_description || artifact.calibration_description) && (
+          <div className="method-note">
+            {artifact.held_out_description && <p>Held-out set · {artifact.held_out_description}</p>}
+            {artifact.calibration_description && <p>Calibration · {artifact.calibration_description}</p>}
+          </div>
+        )}
+        </Disclosure>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
@@ -130,19 +140,19 @@ function EvaluationArtifactPanel({
               {artifact.methods.map((m) => (
                 <tr key={m.method} className="border-b border-border">
                   <td className="px-3 py-2 font-medium text-ink">{m.label}</td>
-                  <td className="px-3 py-2 font-mono tabular-nums">
+                  <td className="px-3 py-2 tabular-nums">
                     {formatMetric(m.precision)}
                   </td>
-                  <td className="px-3 py-2 font-mono tabular-nums">
+                  <td className="px-3 py-2 tabular-nums">
                     {formatMetric(m.recall)}
                   </td>
-                  <td className="px-3 py-2 font-mono font-semibold tabular-nums text-accent">
+                  <td className="px-3 py-2 font-semibold tabular-nums text-accent">
                     {formatMetric(m.f1)}
                   </td>
-                  <td className="px-3 py-2 font-mono tabular-nums">
+                  <td className="px-3 py-2 tabular-nums">
                     {formatMetric(m.omission_recall)}
                   </td>
-                  <td className="px-3 py-2 font-mono tabular-nums text-muted">
+                  <td className="px-3 py-2 tabular-nums text-muted">
                     {m.tp ?? '—'} / {m.fp ?? '—'} / {m.fn ?? '—'}
                   </td>
                 </tr>
@@ -152,22 +162,21 @@ function EvaluationArtifactPanel({
         </div>
 
         {artifact.methods.length > 0 && (
-          <div className="h-56 w-full">
+          <div className="chart overflow-x-auto"><div className="h-56 min-w-[540px]">
             <Suspense fallback={<p role="status">Loading chart…</p>}>
               <BenchmarkChart artifact={artifact} />
             </Suspense>
-          </div>
+          </div></div>
         )}
 
         {artifact.limitations.length > 0 && (
-          <div className="rounded border border-border bg-canvas p-3 text-xs">
-            <div className="font-semibold text-ink">Measured Limitations</div>
+          <Disclosure title="Limitations">
             <ul className="mt-1 list-inside list-disc space-y-0.5 text-muted">
               {artifact.limitations.map((lim, idx) => (
                 <li key={idx}>{lim}</li>
               ))}
             </ul>
-          </div>
+          </Disclosure>
         )}
       </CardContent>
     </Card>
@@ -177,24 +186,9 @@ function EvaluationArtifactPanel({
 export function ArthLabView({ evaluation, isLoading }: ArthLabViewProps) {
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-4">
-        <div className="flex items-start gap-2.5">
-          <Beaker className="mt-0.5 h-4 w-4 text-accent" aria-hidden="true" />
-          <div>
-            <h2 className="font-serif text-base font-semibold text-ink">
-              Research &amp; evaluation
-            </h2>
-            <p className="text-xs text-muted">
-              Compares lexical baseline, Param 2 embedding-only cutoff, and
-              hybrid Param 2 + deterministic verification rules on held-out
-              labelled cases.
-            </p>
-          </div>
-        </div>
-        {isLoading && <Badge variant="neutral">Loading artifacts…</Badge>}
-      </div>
+      {isLoading && <Metadata>Loading artifacts…</Metadata>}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="benchmarks">
         <EvaluationArtifactPanel
           title="Alignment benchmark"
           artifact={evaluation.alignment}
@@ -206,10 +200,10 @@ export function ArthLabView({ evaluation, isLoading }: ArthLabViewProps) {
       </div>
 
       {/* Preliminary measured cosine table from PROJECT_SPEC.md Section 8 */}
-      <Card>
+      <Card className="preliminary">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-serif text-base font-semibold text-ink">
+            <h3 className="text-base font-semibold text-ink">
               Preliminary Param 2 cosine similarity
             </h3>
             <p className="text-xs text-muted">
@@ -219,13 +213,13 @@ export function ArthLabView({ evaluation, isLoading }: ArthLabViewProps) {
             </p>
           </div>
         </CardHeader>
-        <CardContent>
+        <Disclosure title={`Explore ${PRELIMINARY_COSINE_OBSERVATIONS.length} measured pairs`}>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="experiments w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-subtle text-muted">
-                  <th className="px-3 py-2 font-semibold">Pair Comparison</th>
-                  <th className="px-3 py-2 font-semibold">Measured Cosine</th>
+                  <th className="px-3 py-2 font-semibold">Pair comparison</th>
+                  <th className="px-3 py-2 font-semibold">Cosine</th>
                   <th className="px-3 py-2 font-semibold">Interpretation</th>
                 </tr>
               </thead>
@@ -235,7 +229,7 @@ export function ArthLabView({ evaluation, isLoading }: ArthLabViewProps) {
                     <td className="px-3 py-2 font-medium text-ink">
                       {item.comparison}
                     </td>
-                    <td className="px-3 py-2 font-mono font-semibold tabular-nums text-accent">
+                    <td className="px-3 py-2 font-semibold tabular-nums text-accent">
                       <div className="cosine">
                         {item.cosine}
                         <span>
@@ -251,7 +245,7 @@ export function ArthLabView({ evaluation, isLoading }: ArthLabViewProps) {
               </tbody>
             </table>
           </div>
-        </CardContent>
+        </Disclosure>
       </Card>
     </div>
   );

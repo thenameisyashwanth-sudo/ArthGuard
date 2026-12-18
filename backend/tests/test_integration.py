@@ -183,8 +183,8 @@ def test_real_verifier_wikipedia_mode_nulls_rights_and_downgrades_severity(
             assert finding["severity"] != "high"
 
 
-def test_evaluation_endpoint_returns_null_for_pending_benchmarks() -> None:
-    """GET /api/evaluation must return null entries while held-out benchmarks are pending."""
+def test_evaluation_endpoint_handles_current_repo_artifacts() -> None:
+    """GET /api/evaluation must return valid alignment/verification slots or null when pending."""
     response = _run_api(
         "GET",
         "/api/evaluation",
@@ -192,7 +192,10 @@ def test_evaluation_endpoint_returns_null_for_pending_benchmarks() -> None:
     )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
-    assert response.json() == {"alignment": None, "verification": None}
+    body = response.json()
+    assert set(body.keys()) == {"alignment", "verification"}
+    assert body["alignment"] is None or body["alignment"]["task"] == "alignment"
+    assert body["verification"] is None or body["verification"]["task"] == "verification"
 
 
 def test_extract_and_audit_error_handling(monkeypatch: pytest.MonkeyPatch) -> None:

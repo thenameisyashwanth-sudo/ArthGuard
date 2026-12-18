@@ -3,12 +3,15 @@ import {
   Card,
   CardContent,
   CardHeader,
-  Badge,
+  Metadata,
+  InfoHelp,
 } from '@/components/ui/primitives';
 import { cn, formatSimilarity } from '@/lib/utils';
 import type { AlignmentRow, Clause } from '@/types/api';
 
 interface SimilarityHeatmapProps {
+  sourceLanguage: string;
+  targetLanguage: string;
   sourceClauses: Clause[];
   targetClauses: Clause[];
   matrix: number[][];
@@ -16,14 +19,16 @@ interface SimilarityHeatmapProps {
 }
 
 function cellTone(score: number): string {
-  if (score >= 0.85) return 'bg-[#06433E] text-white';
-  if (score >= 0.8) return 'bg-[#00756B] text-white';
-  if (score >= 0.65) return 'bg-[#A8DFCF] text-[#113936]';
-  if (score >= 0.45) return 'bg-[#E2E8F0] text-[#1E293B]';
-  return 'bg-[#F8FAFC] text-[#475569]';
+  if (score >= 0.85) return 'bg-[#233D60] text-white';
+  if (score >= 0.8) return 'bg-[#4A6586] text-white';
+  if (score >= 0.65) return 'bg-[#CBD9E8] text-[#222222]';
+  if (score >= 0.45) return 'bg-[#EAEAEA] text-[#232323]';
+  return 'bg-[#FAFAFA] text-[#4A6586]';
 }
 
 export function SimilarityHeatmap({
+  sourceLanguage,
+  targetLanguage,
   sourceClauses,
   targetClauses,
   matrix,
@@ -77,30 +82,31 @@ export function SimilarityHeatmap({
     <Card className="print-break-inside-avoid">
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-serif text-base font-semibold text-ink">
+          <h3 className="text-base font-semibold text-ink">
             Semantic Similarity Matrix ({sourceClauses.length} ×{' '}
             {targetClauses.length})
+            <InfoHelp label="Cosine similarity">Cosine similarity ranges from -1 to 1 and measures proximity between Param 2 embeddings.</InfoHelp>
           </h3>
           <p className="text-xs text-muted">
-            Cosine similarity in [-1, 1] from Param 2 embeddings. High
-            similarity does not certify factual or numerical equivalence.
+            High similarity does not certify factual or numerical equivalence.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-[#00756B]" /> ≥ 0.80
+            <span className="h-3 w-3 rounded-sm bg-[#4A6586]" /> ≥ 0.80
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-[#A8DFCF]" /> 0.65–0.79
+            <span className="h-3 w-3 rounded-sm bg-[#CBD9E8]" /> 0.65–0.79
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm bg-slate-200" /> &lt; 0.65
+            <span className="h-3 w-3 rounded-sm bg-neutral-200" /> &lt; 0.65
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-sm border-2 border-ink bg-white" />{' '}
-            Matched pair
+            {' '}
+            ✓ Matched
           </span>
+          <span>? Uncertain</span>
         </div>
       </CardHeader>
 
@@ -109,7 +115,7 @@ export function SimilarityHeatmap({
           <table className="matrix w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className="border border-border bg-subtle px-2.5 py-1.5 text-left font-mono font-semibold text-muted">
+                <th className="border border-border bg-subtle px-2.5 py-1.5 text-left font-semibold text-muted">
                   Ref \ Tgt
                 </th>
                 {targetClauses.map((tc) => (
@@ -117,7 +123,7 @@ export function SimilarityHeatmap({
                     key={tc.id}
                     scope="col"
                     title={tc.text}
-                    className="min-w-[64px] border border-border bg-subtle px-2 py-1.5 text-center font-mono font-semibold text-ink"
+                    className="min-w-[64px] border border-border bg-subtle px-2 py-1.5 text-center font-semibold text-ink"
                   >
                     {tc.id}
                   </th>
@@ -130,7 +136,7 @@ export function SimilarityHeatmap({
                   <th
                     scope="row"
                     title={sc.text}
-                    className="border border-border bg-subtle px-2.5 py-1.5 text-left font-mono font-semibold text-ink"
+                    className="border border-border bg-subtle px-2.5 py-1.5 text-left font-semibold text-ink"
                   >
                     {sc.id}
                   </th>
@@ -151,20 +157,18 @@ export function SimilarityHeatmap({
                           onFocus={() => setSelectedCell({ sIdx, tIdx })}
                           onClick={() => setSelectedCell({ sIdx, tIdx })}
                           aria-pressed={isSelected}
-                          aria-label={`Inspect similarity between ${sc.id} and ${tc.id}: ${formatSimilarity(score)}`}
+                          title={`${sc.id} × ${tc.id} · ${formatSimilarity(score)} · ${paired?.status ?? 'unpaired'}`}
+                          aria-label={`Inspect similarity between ${sc.id} and ${tc.id}: ${formatSimilarity(score)}, ${paired?.status ?? "unpaired"}`}
                           className={cn(
-                            'flex h-9 w-full min-w-[60px] items-center justify-center rounded-sm font-mono text-xs tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                            'flex h-9 w-full min-w-[60px] items-center justify-center rounded-sm text-xs tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                             typeof score === 'number'
                               ? cellTone(score)
                               : 'bg-subtle text-muted',
-                            paired?.status === 'matched' &&
-                              'ring-2 ring-inset ring-ink',
-                            paired?.status === 'uncertain' &&
-                              'ring-2 ring-inset ring-saffron',
-                            isSelected && 'outline outline-2 outline-accent',
+                            isSelected && 'selected',
                           )}
                         >
                           {formatSimilarity(score)}
+                          {paired && <span aria-hidden="true">{paired.status === 'matched' ? '✓' : '?'}</span>}
                         </button>
                       </td>
                     );
@@ -176,46 +180,40 @@ export function SimilarityHeatmap({
         </div>
 
         {activeSource && activeTarget && (
-          <div className="rounded-md border border-border bg-canvas p-3 text-xs">
+          <div className="inspection">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono font-semibold text-ink">
+                <span className="font-semibold text-ink">
                   {activeSource.id} ↔ {activeTarget.id}
                 </span>
-                <Badge variant="neutral" className="font-mono">
+                <Metadata>
                   Cosine: {formatSimilarity(activeScore)}
-                </Badge>
+                </Metadata>
                 {activeAlignment ? (
-                  <Badge
-                    variant={
-                      activeAlignment.status === 'matched'
-                        ? 'emerald'
-                        : 'saffron'
-                    }
-                  >
+                  <Metadata>
                     {activeAlignment.status === 'matched'
                       ? 'Selected 1-to-1 Match'
                       : 'Paired (Uncertain)'}
-                  </Badge>
+                  </Metadata>
                 ) : (
-                  <Badge variant="neutral">
+                  <Metadata>
                     Not paired in optimal assignment
-                  </Badge>
+                  </Metadata>
                 )}
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="rounded border border-border bg-surface p-2">
-                <div className="mb-0.5 font-mono text-[11px] font-semibold text-muted">
+            <div className="pair">
+              <div>
+                <div className="mb-0.5 text-xs font-semibold text-muted">
                   Reference ({activeSource.id})
                 </div>
-                <p className="text-ink">{activeSource.text}</p>
+                <p lang={sourceLanguage}>{activeSource.text}</p>
               </div>
-              <div className="rounded border border-border bg-surface p-2">
-                <div className="mb-0.5 font-mono text-[11px] font-semibold text-muted">
+              <div>
+                <div className="mb-0.5 text-xs font-semibold text-muted">
                   Target ({activeTarget.id})
                 </div>
-                <p className="font-tamil text-ink">{activeTarget.text}</p>
+                <p lang={targetLanguage}>{activeTarget.text}</p>
               </div>
             </div>
           </div>

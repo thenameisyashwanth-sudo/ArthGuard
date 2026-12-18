@@ -1,17 +1,11 @@
 import { useMemo, useState } from 'react';
+import { Search, Files, Link2, Flag, ArrowUpRight, CheckCheck, CircleAlert, Info, ListChecks, Grid2X2, Check, X, Undo2 } from 'lucide-react';
+import { EvidencePair, FindingValues } from '@/components/ui/EvidencePair';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  EyeOff,
-  Filter,
-  HelpCircle,
-  Search,
-  Sparkles,
-} from 'lucide-react';
-import {
-  Badge,
   Button,
   Card,
+  Disclosure,
+  InfoHelp,
   CardContent,
   CardHeader,
 } from '@/components/ui/primitives';
@@ -22,7 +16,7 @@ import {
   RIGHTS_IMPACT_META,
   SEVERITY_META,
 } from '@/lib/labels';
-import { cn, formatSimilarity } from '@/lib/utils';
+import { formatSimilarity } from '@/lib/utils';
 import type {
   AlignmentRow,
   AlignmentStatus,
@@ -119,11 +113,10 @@ export function ArthAuditView({
     searchQuery,
   ]);
 
-  const discrepancyCards: Array<{
+  const findingOptions: Array<{
     type: FindingType;
     label: string;
     count: number;
-    tone: 'crimson' | 'saffron' | 'accent';
   }> = [
     {
       type: 'AMOUNT_MISMATCH',
@@ -132,7 +125,6 @@ export function ArthAuditView({
           ? 'Amount discrepancy'
           : 'Amount difference',
       count: findingSummary.AMOUNT_MISMATCH,
-      tone: 'crimson',
     },
     {
       type: 'DATE_MISMATCH',
@@ -141,7 +133,6 @@ export function ArthAuditView({
           ? 'Deadline / date discrepancy'
           : 'Date difference',
       count: findingSummary.DATE_MISMATCH,
-      tone: 'crimson',
     },
     {
       type: 'ELIGIBILITY_MISMATCH',
@@ -150,7 +141,6 @@ export function ArthAuditView({
           ? 'Eligibility discrepancy'
           : 'Scope / condition difference',
       count: findingSummary.ELIGIBILITY_MISMATCH,
-      tone: 'crimson',
     },
     {
       type: 'NUMBER_MISMATCH',
@@ -159,101 +149,104 @@ export function ArthAuditView({
           ? 'Numerical discrepancy'
           : 'Numerical difference',
       count: findingSummary.NUMBER_MISMATCH,
-      tone: 'saffron',
     },
     {
       type: 'MISSING_CLAUSE',
       label: getFindingTypeLabel('MISSING_CLAUSE', result.document_type),
       count: findingSummary.MISSING_CLAUSE,
-      tone: 'saffron',
     },
     {
       type: 'EXTRA_CLAUSE',
       label: getFindingTypeLabel('EXTRA_CLAUSE', result.document_type),
       count: findingSummary.EXTRA_CLAUSE,
-      tone: 'accent',
     },
     {
       type: 'REVIEW_REQUIRED',
       label: getFindingTypeLabel('REVIEW_REQUIRED', result.document_type),
       count: findingSummary.REVIEW_REQUIRED,
-      tone: 'saffron',
     },
   ];
 
+  const [showFilters, setShowFilters] = useState(false);
+  const filterCount = [statusFilter, typeFilter, severityFilter].filter(value => value !== 'all').length
+    + Number(Boolean(searchQuery));
+  const [technical, setTechnical] = useState(false);
   const conflicts = result.alignments.flatMap(row =>
-    row.findings.filter(f => f.source_value && f.target_value && f.source_value !== f.target_value)
+    row.findings.filter(f => row.status === 'matched' && f.source_value && f.target_value && f.source_value !== f.target_value)
       .map(finding => ({ row, finding })),
   );
   const featured = conflicts.find(c => c.finding.type === 'AMOUNT_MISMATCH') ?? conflicts[0];
   const displayValue = (value: string | null) => value?.replace(
     /^(\d+) INR$/, (_, digits: string) => 'Rs. ' + BigInt(digits).toLocaleString('en-IN'),
   );
+  const rank = (row: AlignmentRow) => row === featured?.row ? 0
+    : row.findings.some(f => f.severity === 'high') ? 1
+    : row.findings.length ? 2 : 3;
   const isWikipedia = result.document_type === 'wikipedia';
+  const reviewedCount = result.alignments.filter((row, index) =>
+    dispositions[getRowKey(row, index)] && dispositions[getRowKey(row, index)] !== 'pending',
+  ).length;
+  const reviewPercent = result.alignments.length ? Math.round(reviewedCount / result.alignments.length * 100) : 0;
+  const priorities = (['high', 'medium', 'info'] as const).map(severity => ({
+    severity,
+    count: result.alignments.filter(row => row.findings.some(f => f.severity === severity)).length,
+    label: severity === 'high' ? 'High priority' : severity === 'medium' ? 'Medium priority' : 'Informational',
+  }));
 
   return (
-    <div className="space-y-5">
-      {featured && (
-        <section className="conflict" aria-label="Featured discrepancy">
-          <div>
-            <strong>{getFindingTypeLabel(featured.finding.type, result.document_type)}</strong>
-            <p>{featured.row.source_id} ↔ {featured.row.target_id}
-              {featured.row.similarity !== null && ' · Cosine ' + formatSimilarity(featured.row.similarity)}
-            </p>
+    <div className="audit">
+      <section aria-label="Finding summary" className="summary">
+        <div className="totals">
+          <div><span className="metric-icon blue"><Files size={20} aria-hidden /></span><b>{result.alignments.length}</b>Evidence rows <InfoHelp label="Evidence rows">Clause comparisons, including matched, uncertain, missing, and additional content.</InfoHelp></div>
+          <div><span className="metric-icon green"><Link2 size={20} aria-hidden /></span><b>{result.coverage.matched_count}</b>Matched clauses <InfoHelp label="Matched clauses">Clauses aligned by meaning. A match may still contain different amounts, dates, or conditions.</InfoHelp></div>
+          <div><span className="metric-icon amber"><Flag size={20} aria-hidden /></span><b>{Object.values(findingSummary).reduce((a, b) => a + b, 0)}</b>Findings <InfoHelp label="Findings">Flagged differences that need review. One evidence row can contain several findings.</InfoHelp></div>
+        </div>
+        {featured && (
+          <div className="highlight">
+            <span>{getFindingTypeLabel(featured.finding.type, result.document_type)}</span>
+            <strong>{displayValue(featured.finding.source_value)} → <em>{displayValue(featured.finding.target_value)}</em></strong>
+            <span>Matched meaning, different values</span>
           </div>
-          <div>Reference<b>{displayValue(featured.finding.source_value)}</b></div>
-          <div>Target<b>{displayValue(featured.finding.target_value)}</b></div>
-          <p>Param 2 aligns meaning. A separate rule flags the difference in values.</p>
+        )}
+      </section>
+      <div className="review-dashboard">
+        <section className="priority-overview" aria-label="Review priorities">
+          <div className="visual-heading"><span>Where to focus <InfoHelp label="Review priorities">Select a severity to filter evidence rows. A row can appear in more than one severity group when it contains multiple findings.</InfoHelp></span></div>
+          <div className="priority-cards">
+            {priorities.map(({ severity, count, label }) => {
+              const Icon = severity === 'info' ? Info : CircleAlert;
+              return <button key={severity} className={'priority-card priority-' + severity}
+                aria-pressed={severityFilter === severity}
+                onClick={() => { setSeverityFilter(severityFilter === severity ? 'all' : severity); setTechnical(false); }}>
+                <span className="priority-label"><Icon size={16} aria-hidden />{label}<ArrowUpRight size={14} aria-hidden /></span>
+                <strong>{count}<small>rows</small></strong>
+                <span className="priority-track" aria-hidden><span style={{ width: `${result.alignments.length ? count / result.alignments.length * 100 : 0}%` }} /></span>
+              </button>;
+            })}
+          </div>
         </section>
-      )}
-      {/* Summary finding filter tiles */}
-      <div className="findings flex flex-wrap">
-        {discrepancyCards.map((card) => {
-          const active = typeFilter === card.type;
-          return (
-            <button
-              key={card.type}
-              aria-pressed={active}
-              type="button"
-              onClick={() =>
-                setTypeFilter((prev) =>
-                  prev === card.type ? 'all' : card.type,
-                )
-              }
-              className={cn(
-                'border-b-2 p-3 text-left transition-colors',
-                active
-                  ? 'border-accent bg-accent-soft/70 ring-1 ring-accent'
-                  : 'border-border bg-surface hover:bg-subtle/60',
-              )}
-            >
-              <div className="text-[11px] font-medium text-muted">
-                {card.label}
-              </div>
-              <div
-                className={cn(
-                  'mt-1 font-mono text-xl font-semibold tabular-nums',
-                  card.count > 0 && card.tone === 'crimson' && 'text-crimson',
-                  card.count > 0 && card.tone === 'saffron' && 'text-saffron',
-                  card.count > 0 && card.tone === 'accent' && 'text-accent',
-                  card.count === 0 && 'text-muted',
-                )}
-              >
-                {card.count}
-              </div>
-            </button>
-          );
-        })}
+        <section className="review-progress" aria-label="Reviewer progress">
+          <div className="progress-ring" role="img" aria-label={`${reviewPercent}% of evidence rows reviewed`}>
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" /><circle className="ring-value" cx="50" cy="50" r="42" pathLength="100" strokeDasharray={`${reviewPercent} 100`} /></svg>
+            <strong>{reviewPercent}%</strong>
+          </div>
+          <div><span className="progress-title"><CheckCheck size={16} aria-hidden />Review progress</span><b>{reviewedCount} of {result.alignments.length} rows</b><p>Confirmed or dismissed</p></div>
+        </section>
       </div>
-
-      {/* Filter Toolbar */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 py-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
-              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              Status:
-            </span>
+      <div className="analysis-switch" role="group" aria-label="Audit view">
+        <button aria-pressed={!technical} onClick={() => setTechnical(false)}><ListChecks size={16} aria-hidden="true" />Evidence review</button>
+        <button aria-pressed={technical} onClick={() => setTechnical(true)}><Grid2X2 size={16} aria-hidden="true" />Similarity matrix</button>
+      </div>
+      <div hidden={technical} className="review-sheet">
+      <button className="mobile-filter" aria-expanded={showFilters} aria-controls="review-filters"
+        onClick={() => setShowFilters(value => !value)}>
+        <Search size={15} aria-hidden />
+        Search and filter{filterCount > 0 && ' (' + filterCount + ')'}
+        <span>{showFilters ? 'Hide' : 'Show'}</span>
+      </button>
+      <Card id="review-filters" className="filters">
+        <CardContent>
+          <div className="tabs" role="group" aria-label="Alignment status">
             {(
               [
                 ['all', 'All'],
@@ -271,30 +264,32 @@ export function ArthAuditView({
                 aria-pressed={statusFilter === value}
                 type="button"
                 onClick={() => setStatusFilter(value)}
-                className={cn(
-                  'rounded border px-2 py-1 text-xs font-medium',
-                  statusFilter === value
-                    ? 'border-accent bg-accent text-accent-foreground'
-                    : 'border-border bg-canvas text-ink hover:bg-subtle',
-                )}
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="criteria">
+            <select
+              aria-label="Filter by finding type"
+              value={typeFilter}
+              onChange={e => setTypeFilter(e.target.value as FindingType | 'all')}
+            >
+              <option value="all">All findings</option>
+              {findingOptions.map(card => (
+                <option key={card.type} value={card.type}>{card.label} ({card.count})</option>
+              ))}
+            </select>
             <label className="text-xs font-medium text-muted">
-              Severity:
               <select
                 aria-label="Filter by severity"
                 value={severityFilter}
                 onChange={(e) =>
                   setSeverityFilter(e.target.value as FindingSeverity | 'all')
                 }
-                className="ml-1.5 rounded border border-border bg-surface px-2 py-1 text-xs text-ink"
               >
-                <option value="all">All</option>
+                <option value="all">All severities</option>
                 <option value="high">High priority</option>
                 <option value="medium">Medium</option>
                 <option value="info">Informational</option>
@@ -310,16 +305,13 @@ export function ArthAuditView({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search clauses or values…"
+                placeholder="Search evidence…"
                 aria-label="Search clauses or findings"
-                className="w-52 rounded border border-border bg-surface py-1 pl-8 pr-2.5 text-xs text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+                className="pl-8"
               />
             </div>
 
-            {(statusFilter !== 'all' ||
-              severityFilter !== 'all' ||
-              typeFilter !== 'all' ||
-              searchQuery) && (
+            {filterCount > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -337,24 +329,13 @@ export function ArthAuditView({
         </CardContent>
       </Card>
 
-      {/* Side-by-side Alignment & Evidence Cards */}
       <Card>
-        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-serif text-base font-semibold text-ink">
-              Original evidence ({filteredAlignments.length} of{' '}
-              {result.alignments.length} rows)
-            </h3>
-            <p className="text-xs text-muted">
-              Displays original un-translated text in both languages. Rows with
-              no findings mean no discrepancy rule triggered—not certified
-              equivalence.
-            </p>
-          </div>
+        <CardHeader className="review-heading">
+          <span>Showing {filteredAlignments.length} of {result.alignments.length} rows</span>
           {isWikipedia && (
-            <Badge variant="accent">
+            <span className="metadata">
               Wikipedia Mode: Gaps ≠ Translation Errors
-            </Badge>
+            </span>
           )}
         </CardHeader>
 
@@ -364,273 +345,59 @@ export function ArthAuditView({
               No alignment rows match the active filters.
             </div>
           ) : (
-            filteredAlignments.map(({ row, key }) => {
+            [...filteredAlignments].sort((a, b) => rank(a.row) - rank(b.row)).map(({ row, key }) => {
               const disposition = dispositions[key] ?? 'pending';
-              const topSeverity = row.findings[0]?.severity ?? null;
-              const statusBadgeVariant =
-                row.status === 'matched'
-                  ? 'emerald'
-                  : row.status === 'uncertain'
-                    ? 'saffron'
-                    : row.status === 'missing_target'
-                      ? 'crimson'
-                      : 'accent';
-
-              const sourceClause = row.source_id
-                ? result.source_clauses.find((c) => c.id === row.source_id)
-                : null;
-              const targetClause = row.target_id
-                ? result.target_clauses.find((c) => c.id === row.target_id)
-                : null;
-
+              const first = row === featured?.row ? featured.finding : row.findings.find(f => f.severity === 'high') ?? row.findings[0];
+              const status = getStatusLabel(row.status, result.document_type);
               return (
-                <article
-                  key={key}
-                  className={cn(
-                    'rounded-lg border border-border bg-surface p-4 transition-opacity',
-                    topSeverity && SEVERITY_META[topSeverity].borderClass,
-                    disposition === 'dismissed' && 'bg-subtle',
-                  )}
-                >
-                  {/* Row metadata header */}
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={statusBadgeVariant}>
-                        {getStatusLabel(row.status, result.document_type)}
-                      </Badge>
-                      <span className="font-mono text-xs font-semibold text-ink">
-                        {row.source_id ?? '—'} ↔ {row.target_id ?? '—'}
+                <article key={key} className={'evidence-row severity-' + (first?.severity ?? 'clear') + ' disposition-' + disposition}>
+                  <Disclosure title={
+                    <span className="finding-line">
+                      <strong className={first?.severity === 'high' ? 'critical' : ''}>
+                        {first ? getFindingTypeLabel(first.type, result.document_type) : status}
+                        {row.findings.length > 1 && ' +' + (row.findings.length - 1)}
+                      </strong>
+                      <span className="preview">
+                        {first?.source_value && first.target_value
+                          ? displayValue(first.source_value) + ' → ' + displayValue(first.target_value)
+                          : first?.source_value || first?.target_value || row.source_text || row.target_text}
                       </span>
-                      {row.similarity !== null && (
-                        <Badge variant="neutral" className="font-mono">
-                          Cosine {formatSimilarity(row.similarity)}
-                        </Badge>
-                      )}
-                      {row.findings.length === 0 &&
-                        row.status === 'matched' && (
-                          <Badge variant="neutral">
-                            No discrepancy flagged
-                          </Badge>
-                        )}
-                    </div>
-
-                    {/* Local reviewer disposition */}
-                    <div
-                      role="group"
-                      aria-label="Local reviewer disposition"
-                      className="flex items-center gap-1"
-                    >
-                      <button
-                        aria-pressed={disposition === 'confirmed'}
-                        type="button"
-                        onClick={() =>
-                          onSetDisposition(
-                            key,
-                            disposition === 'confirmed'
-                              ? 'pending'
-                              : 'confirmed',
-                          )
-                        }
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium',
-                          disposition === 'confirmed'
-                            ? 'border-emerald bg-emerald-soft text-emerald'
-                            : 'border-border bg-canvas text-muted hover:text-ink',
-                        )}
-                      >
-                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        {disposition === 'confirmed' ? 'Confirmed' : 'Confirm'}
-                      </button>
-                      <button
-                        aria-pressed={disposition === 'dismissed'}
-                        type="button"
-                        onClick={() =>
-                          onSetDisposition(
-                            key,
-                            disposition === 'dismissed'
-                              ? 'pending'
-                              : 'dismissed',
-                          )
-                        }
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium',
-                          disposition === 'dismissed'
-                            ? 'border-border bg-subtle text-ink'
-                            : 'border-border bg-canvas text-muted hover:text-ink',
-                        )}
-                      >
-                        <EyeOff className="h-3 w-3" aria-hidden="true" />
-                        {disposition === 'dismissed' ? 'Dismissed' : 'Dismiss'}
-                      </button>
-                    </div>
+                      <small className={'review-badge ' + disposition}>{disposition === 'confirmed' ? <Check size={13} aria-hidden="true" /> : disposition === 'dismissed' ? <X size={13} aria-hidden="true" /> : first ? <Flag size={12} aria-hidden="true" /> : <CheckCheck size={13} aria-hidden="true" />}{disposition !== 'pending' ? disposition : first ? SEVERITY_META[first.severity].label : 'No flags'}</small>
+                    </span>
+                  }>
+                  <div className="caption evidence-meta">
+                    {[row.source_id, row.target_id].filter(Boolean).join(' ↔ ')}
+                    {row.similarity !== null && ' · Cosine ' + formatSimilarity(row.similarity)}
+                    {first && row.status === 'matched' && ' · ' + status}
                   </div>
-
-                  {/* Side-by-side Source and Target Evidence */}
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div
-                      className={cn(
-                        'rounded-md border p-3',
-                        row.source_text
-                          ? 'border-border bg-canvas/70'
-                          : 'border-dashed border-border bg-subtle/40',
-                      )}
-                    >
-                      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-mono text-[11px] font-semibold uppercase text-muted">
-                          Reference ({result.source_language.toUpperCase()})
-                          {row.source_id ? ` · ${row.source_id}` : ''}
-                        </span>
-                        {sourceClause?.section && (
-                          <Badge variant="neutral" className="text-[10px]">
-                            § {sourceClause.section}
-                          </Badge>
-                        )}
+                  <EvidencePair row={row} result={result} />
+                  {row.findings.map((finding, index) => (
+                    <div className="finding" key={index}>
+                      {finding !== first && <h4>{getFindingTypeLabel(finding.type, result.document_type)}</h4>}
+                      <FindingValues finding={finding} />
+                      <p>{finding.explanation}</p>
+                      <div className="caption">
+                        {SEVERITY_META[finding.severity].label}
+                        {result.document_type === 'government' && finding.rights_impact &&
+                          ' · Potential impact · ' + RIGHTS_IMPACT_META[finding.rights_impact].label}
                       </div>
-                      {row.source_text ? (
-                        <p
-                          className={cn(
-                            'text-sm leading-relaxed text-ink',
-                            result.source_language === 'ta' && 'font-tamil',
-                          )}
-                        >
-                          {row.source_text}
-                        </p>
-                      ) : (
-                        <p className="text-xs italic text-muted">
-                          {isWikipedia
-                            ? 'Not present in reference article extract (additional target knowledge).'
-                            : 'No reference clause matched (target-only additional information).'}
-                        </p>
-                      )}
                     </div>
-
-                    <div
-                      className={cn(
-                        'rounded-md border p-3',
-                        row.target_text
-                          ? 'border-border bg-canvas/70'
-                          : 'border-dashed border-crimson/30 bg-crimson-soft/20',
-                      )}
-                    >
-                      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
-                        <span className="font-mono text-[11px] font-semibold uppercase text-muted">
-                          Target ({result.target_language.toUpperCase()})
-                          {row.target_id ? ` · ${row.target_id}` : ''}
-                        </span>
-                        {targetClause?.section && (
-                          <Badge variant="neutral" className="text-[10px]">
-                            § {targetClause.section}
-                          </Badge>
-                        )}
-                      </div>
-                      {row.target_text ? (
-                        <p
-                          className={cn(
-                            'text-sm leading-relaxed text-ink',
-                            result.target_language === 'ta' && 'font-tamil',
-                          )}
-                        >
-                          {row.target_text}
-                        </p>
-                      ) : (
-                        <p className="text-xs italic text-crimson">
-                          {isWikipedia
-                            ? 'No counterpart found in target edition extract (knowledge coverage gap).'
-                            : 'No confident counterpart found in target document.'}
-                        </p>
-                      )}
+                  ))}
+                  <footer>
+                    <span>{!first && row.status === 'matched' && 'No discrepancy flagged · '}
+                      {disposition === 'pending' ? 'Pending review' : disposition === 'confirmed' ? 'Confirmed' : 'Dismissed'}
+                    </span>
+                    <div role="group" aria-label="Local reviewer disposition">
+                      {(['dismissed', 'confirmed'] as const).map(value => (
+                        <button key={value} aria-pressed={disposition === value}
+                          onClick={() => onSetDisposition(key, disposition === value ? 'pending' : value)}>
+                          {disposition === value ? <Undo2 size={14} aria-hidden="true" /> : value === 'confirmed' ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
+                          {disposition === value ? 'Undo' : value === 'confirmed' ? 'Confirm' : 'Dismiss'}
+                        </button>
+                      ))}
                     </div>
-                  </div>
-
-                  {/* Findings */}
-                  {row.findings.length > 0 && (
-                    <div className="mt-3 space-y-2 border-t border-border pt-3">
-                      {row.findings.map((finding, fIdx) => {
-                        const sev = SEVERITY_META[finding.severity];
-                        const showRights =
-                          result.document_type === 'government' &&
-                          finding.rights_impact !== null;
-                        return (
-                          <div
-                            key={`${key}-finding-${fIdx}`}
-                            className="rounded-md border border-border bg-subtle/40 p-3 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={cn(
-                                  'inline-flex items-center gap-1 rounded border px-2 py-0.5 font-semibold',
-                                  sev.badgeClass,
-                                )}
-                              >
-                                {finding.severity === 'high' ? (
-                                  <AlertTriangle
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                ) : finding.type === 'REVIEW_REQUIRED' ? (
-                                  <HelpCircle
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Sparkles
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                {getFindingTypeLabel(
-                                  finding.type,
-                                  result.document_type,
-                                )}
-                              </span>
-                              <Badge variant="neutral">{sev.label}</Badge>
-
-                              {showRights && finding.rights_impact && (
-                                <span
-                                  className={cn(
-                                    'inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium',
-                                    RIGHTS_IMPACT_META[finding.rights_impact]
-                                      .badgeClass,
-                                  )}
-                                >
-                                  Potential impact:{' '}
-                                  {
-                                    RIGHTS_IMPACT_META[finding.rights_impact]
-                                      .label
-                                  }
-                                </span>
-                              )}
-                            </div>
-
-                            {(finding.source_value || finding.target_value) && (
-                              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <div className="rounded border border-border bg-surface px-2.5 py-1.5">
-                                  <span className="text-[10px] font-semibold uppercase text-muted">
-                                    Reference Value:{' '}
-                                  </span>
-                                  <span className="font-mono font-medium text-ink">
-                                    {finding.source_value ?? '—'}
-                                  </span>
-                                </div>
-                                <div className="rounded border border-border bg-surface px-2.5 py-1.5">
-                                  <span className="text-[10px] font-semibold uppercase text-muted">
-                                    Target Value:{' '}
-                                  </span>
-                                  <span className="font-mono font-medium text-ink">
-                                    {finding.target_value ?? '—'}
-                                  </span>
-                                </div>
-                              </div>
-                            )}
-
-                            <p className="mt-2 leading-relaxed text-ink">
-                              {finding.explanation}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  </footer>
+                  </Disclosure>
                 </article>
               );
             })
@@ -638,13 +405,18 @@ export function ArthAuditView({
         </CardContent>
       </Card>
 
-      {/* Similarity Matrix Heatmap */}
+      <p className="caption review-note">A match without a flagged difference does not certify equivalence.</p>
+      </div>
+      <div hidden={!technical} className="matrix-sheet">
       <SimilarityHeatmap
+        sourceLanguage={result.source_language}
+        targetLanguage={result.target_language}
         sourceClauses={result.source_clauses}
         targetClauses={result.target_clauses}
         matrix={result.similarity_matrix}
         alignments={result.alignments}
       />
+      </div>
     </div>
   );
 }
