@@ -1,4 +1,4 @@
-import { Beaker, Clock, FileCheck2 } from 'lucide-react';
+import { Clock, FileCheck2 } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import {
   Metadata,
@@ -186,22 +186,7 @@ function EvaluationArtifactPanel({
 export function ArthLabView({ evaluation, isLoading }: ArthLabViewProps) {
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 lab-heading">
-        <div className="flex items-start gap-2.5">
-          <Beaker className="mt-0.5 h-4 w-4 text-accent" aria-hidden="true" />
-          <div>
-            <h2 className="text-base font-semibold text-ink">
-              Research &amp; evaluation
-            </h2>
-            <p className="text-xs text-muted">
-              Compares lexical baseline, Param 2 embedding-only cutoff, and
-              hybrid Param 2 + deterministic verification rules on held-out
-              labelled cases.
-            </p>
-          </div>
-        </div>
-        {isLoading && <Metadata>Loading artifacts…</Metadata>}
-      </div>
+      {isLoading && <Metadata>Loading artifacts…</Metadata>}
 
       <div className="benchmarks">
         <EvaluationArtifactPanel

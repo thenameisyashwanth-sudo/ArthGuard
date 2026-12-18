@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Files, Link2, Flag, ArrowUpRight, CheckCheck, CircleAlert, Info, ListChecks, Grid2X2, Check, X, Undo2 } from 'lucide-react';
 import { EvidencePair, FindingValues } from '@/components/ui/EvidencePair';
 import {
   Button,
   Card,
   Disclosure,
+  InfoHelp,
   CardContent,
   CardHeader,
 } from '@/components/ui/primitives';
@@ -182,14 +183,23 @@ export function ArthAuditView({
     : row.findings.some(f => f.severity === 'high') ? 1
     : row.findings.length ? 2 : 3;
   const isWikipedia = result.document_type === 'wikipedia';
+  const reviewedCount = result.alignments.filter((row, index) =>
+    dispositions[getRowKey(row, index)] && dispositions[getRowKey(row, index)] !== 'pending',
+  ).length;
+  const reviewPercent = result.alignments.length ? Math.round(reviewedCount / result.alignments.length * 100) : 0;
+  const priorities = (['high', 'medium', 'info'] as const).map(severity => ({
+    severity,
+    count: result.alignments.filter(row => row.findings.some(f => f.severity === severity)).length,
+    label: severity === 'high' ? 'High priority' : severity === 'medium' ? 'Medium priority' : 'Informational',
+  }));
 
   return (
     <div className="audit">
       <section aria-label="Finding summary" className="summary">
         <div className="totals">
-          <div><b>{result.alignments.length}</b>Evidence rows</div>
-          <div><b>{result.coverage.matched_count}</b>Matched clauses</div>
-          <div><b>{Object.values(findingSummary).reduce((a, b) => a + b, 0)}</b>Findings</div>
+          <div><span className="metric-icon blue"><Files size={20} aria-hidden /></span><b>{result.alignments.length}</b>Evidence rows <InfoHelp label="Evidence rows">Clause comparisons, including matched, uncertain, missing, and additional content.</InfoHelp></div>
+          <div><span className="metric-icon green"><Link2 size={20} aria-hidden /></span><b>{result.coverage.matched_count}</b>Matched clauses <InfoHelp label="Matched clauses">Clauses aligned by meaning. A match may still contain different amounts, dates, or conditions.</InfoHelp></div>
+          <div><span className="metric-icon amber"><Flag size={20} aria-hidden /></span><b>{Object.values(findingSummary).reduce((a, b) => a + b, 0)}</b>Findings <InfoHelp label="Findings">Flagged differences that need review. One evidence row can contain several findings.</InfoHelp></div>
         </div>
         {featured && (
           <div className="highlight">
@@ -199,9 +209,33 @@ export function ArthAuditView({
           </div>
         )}
       </section>
+      <div className="review-dashboard">
+        <section className="priority-overview" aria-label="Review priorities">
+          <div className="visual-heading"><span>Where to focus <InfoHelp label="Review priorities">Select a severity to filter evidence rows. A row can appear in more than one severity group when it contains multiple findings.</InfoHelp></span></div>
+          <div className="priority-cards">
+            {priorities.map(({ severity, count, label }) => {
+              const Icon = severity === 'info' ? Info : CircleAlert;
+              return <button key={severity} className={'priority-card priority-' + severity}
+                aria-pressed={severityFilter === severity}
+                onClick={() => { setSeverityFilter(severityFilter === severity ? 'all' : severity); setTechnical(false); }}>
+                <span className="priority-label"><Icon size={16} aria-hidden />{label}<ArrowUpRight size={14} aria-hidden /></span>
+                <strong>{count}<small>rows</small></strong>
+                <span className="priority-track" aria-hidden><span style={{ width: `${result.alignments.length ? count / result.alignments.length * 100 : 0}%` }} /></span>
+              </button>;
+            })}
+          </div>
+        </section>
+        <section className="review-progress" aria-label="Reviewer progress">
+          <div className="progress-ring" role="img" aria-label={`${reviewPercent}% of evidence rows reviewed`}>
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" /><circle className="ring-value" cx="50" cy="50" r="42" pathLength="100" strokeDasharray={`${reviewPercent} 100`} /></svg>
+            <strong>{reviewPercent}%</strong>
+          </div>
+          <div><span className="progress-title"><CheckCheck size={16} aria-hidden />Review progress</span><b>{reviewedCount} of {result.alignments.length} rows</b><p>Confirmed or dismissed</p></div>
+        </section>
+      </div>
       <div className="analysis-switch" role="group" aria-label="Audit view">
-        <button aria-pressed={!technical} onClick={() => setTechnical(false)}>Evidence review</button>
-        <button aria-pressed={technical} onClick={() => setTechnical(true)}>Similarity matrix</button>
+        <button aria-pressed={!technical} onClick={() => setTechnical(false)}><ListChecks size={16} aria-hidden="true" />Evidence review</button>
+        <button aria-pressed={technical} onClick={() => setTechnical(true)}><Grid2X2 size={16} aria-hidden="true" />Similarity matrix</button>
       </div>
       <div hidden={technical} className="review-sheet">
       <button className="mobile-filter" aria-expanded={showFilters} aria-controls="review-filters"
@@ -316,7 +350,7 @@ export function ArthAuditView({
               const first = row === featured?.row ? featured.finding : row.findings.find(f => f.severity === 'high') ?? row.findings[0];
               const status = getStatusLabel(row.status, result.document_type);
               return (
-                <article key={key}>
+                <article key={key} className={'evidence-row severity-' + (first?.severity ?? 'clear') + ' disposition-' + disposition}>
                   <Disclosure title={
                     <span className="finding-line">
                       <strong className={first?.severity === 'high' ? 'critical' : ''}>
@@ -328,10 +362,10 @@ export function ArthAuditView({
                           ? displayValue(first.source_value) + ' → ' + displayValue(first.target_value)
                           : first?.source_value || first?.target_value || row.source_text || row.target_text}
                       </span>
-                      <small>{disposition !== 'pending' ? disposition : first ? SEVERITY_META[first.severity].label : 'No flags'}</small>
+                      <small className={'review-badge ' + disposition}>{disposition === 'confirmed' ? <Check size={13} aria-hidden="true" /> : disposition === 'dismissed' ? <X size={13} aria-hidden="true" /> : first ? <Flag size={12} aria-hidden="true" /> : <CheckCheck size={13} aria-hidden="true" />}{disposition !== 'pending' ? disposition : first ? SEVERITY_META[first.severity].label : 'No flags'}</small>
                     </span>
                   }>
-                  <div className="caption">
+                  <div className="caption evidence-meta">
                     {[row.source_id, row.target_id].filter(Boolean).join(' ↔ ')}
                     {row.similarity !== null && ' · Cosine ' + formatSimilarity(row.similarity)}
                     {first && row.status === 'matched' && ' · ' + status}
@@ -357,6 +391,7 @@ export function ArthAuditView({
                       {(['dismissed', 'confirmed'] as const).map(value => (
                         <button key={value} aria-pressed={disposition === value}
                           onClick={() => onSetDisposition(key, disposition === value ? 'pending' : value)}>
+                          {disposition === value ? <Undo2 size={14} aria-hidden="true" /> : value === 'confirmed' ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
                           {disposition === value ? 'Undo' : value === 'confirmed' ? 'Confirm' : 'Dismiss'}
                         </button>
                       ))}

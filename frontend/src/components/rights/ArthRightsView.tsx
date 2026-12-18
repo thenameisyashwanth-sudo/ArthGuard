@@ -1,8 +1,9 @@
 import { EvidencePair, FindingValues } from '@/components/ui/EvidencePair';
 import { getRowKey, type ReviewDisposition } from '@/components/audit/ArthAuditView';
-import { Scale, ShieldAlert } from 'lucide-react';
+import { Scale, ShieldAlert, Wallet, UserCheck, Clock, ShieldCheck, CheckCheck, Layers } from 'lucide-react';
 import {
   Metadata,
+  InfoHelp,
   Card,
   Disclosure,
   CardContent,
@@ -93,9 +94,20 @@ export function ArthRightsView({ result, dispositions }: ArthRightsViewProps) {
   const populatedCategories = IMPACT_ORDER.filter(
     (cat) => (grouped.get(cat)?.length ?? 0) > 0,
   );
+  const impactedRows = result.alignments.filter(row => row.findings.some(finding => finding.rights_impact));
+  const reviewedRows = impactedRows.filter(row => {
+    const disposition = dispositions[getRowKey(row, result.alignments.indexOf(row))];
+    return disposition === 'confirmed' || disposition === 'dismissed';
+  }).length;
+  const categoryIcons = { BENEFIT: Wallet, ELIGIBILITY: UserCheck, OPPORTUNITY: Clock, OBLIGATION_SAFETY: ShieldCheck };
 
   return (
-    <div className="space-y-5">
+    <div className="rights-view space-y-5">
+      <div className="rights-overview">
+        <div><span className="overview-icon"><ShieldAlert size={20} aria-hidden="true" /></span><strong>{impactedRows.length}</strong><span>Rows with potential impact</span></div>
+        <div><span className="overview-icon"><Layers size={20} aria-hidden="true" /></span><strong>{populatedCategories.length}</strong><span>Impact categories</span></div>
+        <div><span className="overview-icon"><CheckCheck size={20} aria-hidden="true" /></span><strong>{reviewedRows} / {impactedRows.length}</strong><span>Impact rows reviewed</span></div>
+      </div>
       {/* Legal boundary disclaimer */}
       <div
         role="note"
@@ -133,15 +145,16 @@ export function ArthRightsView({ result, dispositions }: ArthRightsViewProps) {
           {populatedCategories.map((category) => {
             const entries = grouped.get(category) ?? [];
             const meta = RIGHTS_IMPACT_META[category];
+            const Icon = categoryIcons[category];
 
             return (
               <Card className={`impact ${category}`} key={category}>
                 <CardHeader className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3>{meta.label}</h3>
+                      <span className="impact-category-icon"><Icon size={21} aria-hidden="true" /></span>
+                      <h3>{meta.label} <InfoHelp label={meta.label}>{meta.summary}</InfoHelp></h3>
                     </div>
-                    <p className="mt-1 text-xs text-muted">{meta.summary}</p>
                   </div>
 
                   <Metadata>
@@ -151,12 +164,13 @@ export function ArthRightsView({ result, dispositions }: ArthRightsViewProps) {
 
                 <CardContent className="evidence space-y-3">
                   {entries.map(({ row, finding }, idx) => (
-                    <article key={idx}>
+                    <article key={idx} className={'impact-evidence severity-' + finding.severity}>
                       <Disclosure title={<span className="impact-line">
                         <strong>{getFindingTypeLabel(finding.type, result.document_type)}</strong>
                         <span>{finding.source_value || finding.target_value}
                           {finding.source_value && finding.target_value && ' → ' + finding.target_value}
                         </span>
+                        <small className="impact-severity">{SEVERITY_META[finding.severity].label}</small>
                       </span>}>
                       <div className="caption">
                         {row.source_id ?? '—'} ↔ {row.target_id ?? '—'} · {SEVERITY_META[finding.severity].label}

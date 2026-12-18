@@ -1,14 +1,33 @@
 {
-  "dataset_id": "arthguard-synthetic-en-ta-v1-held-out",
+  "dataset_id": "arthguard-en-ta-v2-held-out",
   "split": "held-out",
   "provenance": {
-    "origin": "Bilingual synthetic public notices authored for this evaluation",
-    "synthetic": true,
+    "origin": "Bilingual synthetic public notices and user-provided passages from ArthGuard-test-for-metrics.docx",
+    "contains_synthetic_cases": true,
+    "reference_document": {
+      "file": "ArthGuard-test-for-metrics.docx",
+      "item_count": 30,
+      "credits": {
+        "publisher": "Shabari Book House",
+        "books": [
+          {
+            "title": "Prathmic",
+            "first_item": 1,
+            "last_item": 24
+          },
+          {
+            "title": "Praveen Uttarardh",
+            "first_item": 25,
+            "last_item": 30
+          }
+        ]
+      }
+    },
     "source_language": "en",
     "target_language": "ta",
-    "label_review": "Manually specified from the authored pairs and controlled edits. Independent bilingual review pending."
+    "label_review": "Manually specified from the notice pairs, selected bilingual passages and controlled edits. Independent bilingual review pending."
   },
-  "held_out_description": "Three disjoint held-out notice families. Each family contains two controlled cases.",
+  "held_out_description": "Six public-notice cases and ten cases based on bilingual excerpts from ArthGuard-test-for-metrics.docx. All nine topic families are disjoint from calibration.",
   "calibration_description": "Library membership, workshop registration and seed distribution are reserved for calibration. Thresholds have not been fitted.",
   "calibration_group_ids": [
     "library-membership",
@@ -211,6 +230,635 @@
       "extra_target_clauses": [
         3
       ],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-learning-from-nature-excerpt",
+      "group_id": "docx-learning-from-nature",
+      "source_title": "Learning from nature",
+      "target_title": "Learning from nature",
+      "docx_paragraphs": [
+        6,
+        7,
+        10,
+        11,
+        18,
+        19
+      ],
+      "scenario_tags": [
+        "docx_excerpt"
+      ],
+      "source_clauses": [
+        "We should learn to laugh from the flowers and learn to sing from the bees.",
+        "We should learn to bow our heads from the bent branches of the tree.)",
+        "We should learn to tremble and die like fish for our motherland.",
+        "We should learn from the autumn season to have courage even at the time of sorrow.",
+        "We should learn from the drops of rain to love all.",
+        "We should learn from the mehandi leaves to add our colour in all."
+      ],
+      "target_clauses": [
+        "நாம் பூக்களைப் பார்த்து சிரிக்கக் கற்றுக்கொள்ள வேண்டும் தேனீயைப் பார்த்து பாடக் கற்றுக்கொள்ள வேண்டும்.",
+        "சாய்ந்த தினமும் தலை வணங்கக் கிளைகளைப் பார்த்து நாம் கற்றுக்கொள்ள வேண்டும்.",
+        "மீன்களிடமிருந்து நாம் நாட்டிற்காக துடிதுடித்து உயிர் தியாகம் செய்யக் கற்றுக்கொள்ள வேண்டும்.",
+        "இலையுதிர் காலத்திடமிருந்து நாம் சோகத்திலும் தைரியமாக இருக்கக் கற்றுக்கொள்ள வேண்டும்",
+        "நாம் மழைத்துளிகளிடமிருந்து அனைவரையும் அன்பு செய்யக் கற்றுக்கொள்ள வேண்டும்.",
+        "மருதாணி தழையிடமிருந்து நம்முடைய அன்பை மற்றவர்கள் மேல் செலுத்தக் கற்றுக்கொள்ள வேண்டும்."
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-learning-from-nature-missing-reordered",
+      "group_id": "docx-learning-from-nature",
+      "source_title": "Learning from nature",
+      "target_title": "Learning from nature (missing-reordered)",
+      "docx_paragraphs": [
+        6,
+        7,
+        10,
+        11,
+        18,
+        19
+      ],
+      "scenario_tags": [
+        "docx_excerpt",
+        "controlled_variant",
+        "missing",
+        "reordered",
+        "paraphrase"
+      ],
+      "source_clauses": [
+        "We should learn to laugh from the flowers and learn to sing from the bees.",
+        "We should learn to bow our heads from the bent branches of the tree.)",
+        "We should learn to tremble and die like fish for our motherland.",
+        "We should learn from the autumn season to have courage even at the time of sorrow.",
+        "We should learn from the drops of rain to love all.",
+        "We should learn from the mehandi leaves to add our colour in all."
+      ],
+      "target_clauses": [
+        "மருதாணி தழையிடமிருந்து நம்முடைய அன்பை மற்றவர்கள் மேல் செலுத்தக் கற்றுக்கொள்ள வேண்டும்.",
+        "சாய்ந்த கிளைகளைப் பார்த்து நாம் தினமும் தலை வணங்கக் கற்றுக்கொள்ள வேண்டும்.",
+        "நாம் மழைத்துளிகளிடமிருந்து அனைவரையும் அன்பு செய்யக் கற்றுக்கொள்ள வேண்டும்.",
+        "நாம் பூக்களைப் பார்த்து சிரிக்கக் கற்றுக்கொள்ள வேண்டும் தேனீயைப் பார்த்து பாடக் கற்றுக்கொள்ள வேண்டும்.",
+        "இலையுதிர் காலத்திடமிருந்து நாம் சோகத்திலும் தைரியமாக இருக்கக் கற்றுக்கொள்ள வேண்டும்"
+      ],
+      "matches": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          6,
+          1
+        ]
+      ],
+      "missing_source_clauses": [
+        3
+      ],
+      "extra_target_clauses": [],
+      "paraphrased_target_clauses": [
+        2
+      ],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-trees-excerpt",
+      "group_id": "docx-trees",
+      "source_title": "Trees and generosity",
+      "target_title": "Trees and generosity",
+      "docx_paragraphs": [
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "scenario_tags": [
+        "docx_excerpt"
+      ],
+      "source_clauses": [
+        "The trees don't take anything for themselves, but they give shade to all.",
+        "They bear everything for our goodness and they give life for us.",
+        "People throw stones at trees but still they give us sweet fruits.",
+        "It teaches us the lesson of generosity and helpfulness.",
+        "Trees inhale carbon-dioxide and exhale oxygen.",
+        "Let us sing in praise and of them grow more trees"
+      ],
+      "target_clauses": [
+        "மரங்கள் எதையும் எடுத்துக் கொள்வதில்லை, ஆனால் எல்லோருக்கும் நிழல் தருகின்றன.",
+        "நம் நன்மைக்காக அனைத்தையும் பொறுத்துக் கொண்டு அவை நமக்கு வாழ்வு தருகின்றன.",
+        "கல்லால் அடித்தாலும் அது நமக்கு இனிப்பான பழங்களைத் தருகிறது.",
+        "அது நமக்கு தயாள குணத்தையும் சேவை மனப்பான்மையையும் கற்றுத் தருகிறது.",
+        "மரங்கள் கெட்ட காற்றை தான் எடுத்துக் கொண்டு நல்ல காற்றை நமக்குத் தருகிறது.",
+        "நாம் எப்பொழுதும் இதன் மகிமையை பாடுவோம், வாருங்கள் நாம் மரம் நடுவோம்."
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-trees-missing-extra-reordered",
+      "group_id": "docx-trees",
+      "source_title": "Trees and generosity",
+      "target_title": "Trees and generosity (missing-extra-reordered)",
+      "docx_paragraphs": [
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "scenario_tags": [
+        "docx_excerpt",
+        "controlled_variant",
+        "missing",
+        "extra",
+        "reordered"
+      ],
+      "source_clauses": [
+        "The trees don't take anything for themselves, but they give shade to all.",
+        "They bear everything for our goodness and they give life for us.",
+        "People throw stones at trees but still they give us sweet fruits.",
+        "It teaches us the lesson of generosity and helpfulness.",
+        "Trees inhale carbon-dioxide and exhale oxygen.",
+        "Let us sing in praise and of them grow more trees"
+      ],
+      "target_clauses": [
+        "அது நமக்கு தயாள குணத்தையும் சேவை மனப்பான்மையையும் கற்றுத் தருகிறது.",
+        "மரங்கள் எதையும் எடுத்துக் கொள்வதில்லை, ஆனால் எல்லோருக்கும் நிழல் தருகின்றன.",
+        "மரங்களின் வயதை வருடாந்திர வளையங்கள் மூலம் கணிக்கலாம்.",
+        "நம் நன்மைக்காக அனைத்தையும் பொறுத்துக் கொண்டு அவை நமக்கு வாழ்வு தருகின்றன.",
+        "நாம் எப்பொழுதும் இதன் மகிமையை பாடுவோம், வாருங்கள் நாம் மரம் நடுவோம்.",
+        "கல்லால் அடித்தாலும் அது நமக்கு இனிப்பான பழங்களைத் தருகிறது."
+      ],
+      "matches": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          6
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          6,
+          5
+        ]
+      ],
+      "missing_source_clauses": [
+        5
+      ],
+      "extra_target_clauses": [
+        3
+      ],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-birds-excerpt",
+      "group_id": "docx-birds",
+      "source_title": "The peacock and the cuckoo",
+      "target_title": "The peacock and the cuckoo",
+      "docx_paragraphs": [
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      "scenario_tags": [
+        "docx_excerpt"
+      ],
+      "source_clauses": [
+        "The peacock is adding beauty to the forests.",
+        "It is thrilled to hear the roaring sound of clouds and happily performs the dance.",
+        "How beautiful and colourful the wings are.",
+        "With its various colours in its wings it performs the wonderful dance.",
+        "The cuckoo bird is black in colour.",
+        "The cuckoo bird is very joyfully swinging from branch to branch of the trees."
+      ],
+      "target_clauses": [
+        "மயில் வனத்திற்கு அழகு சேர்க்கிறது.",
+        "மழைக்காலத்தில் மேகங்களின் சத்தத்தைக் கேட்டு அது ஆனந்தமாக தன் ஆட்டத்தை நமக்குக் காண்பிக்கிறது.",
+        "எவ்வளவு அழகான இறகுகள் பார், எத்தனை வண்ணங்கள் நிறைந்த இறகுகள் பார்.",
+        "விதவிதமான வண்ணங்கள் நிறைந்த இறகுகளுடன் எவ்வளவு அழகாக ஆடுகிறது பார்.",
+        "குயிலின் நிறம் கறுப்பு.",
+        "குயில் மயக்கம் கலந்த இன்பத்துடன் மரக்கிளைகளில் தாவிக் குதிக்கிறது."
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-birds-reordered",
+      "group_id": "docx-birds",
+      "source_title": "The peacock and the cuckoo",
+      "target_title": "The peacock and the cuckoo (reordered)",
+      "docx_paragraphs": [
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      "scenario_tags": [
+        "docx_excerpt",
+        "controlled_variant",
+        "reordered"
+      ],
+      "source_clauses": [
+        "The peacock is adding beauty to the forests.",
+        "It is thrilled to hear the roaring sound of clouds and happily performs the dance.",
+        "How beautiful and colourful the wings are.",
+        "With its various colours in its wings it performs the wonderful dance.",
+        "The cuckoo bird is black in colour.",
+        "The cuckoo bird is very joyfully swinging from branch to branch of the trees."
+      ],
+      "target_clauses": [
+        "குயில் மயக்கம் கலந்த இன்பத்துடன் மரக்கிளைகளில் தாவிக் குதிக்கிறது.",
+        "எவ்வளவு அழகான இறகுகள் பார், எத்தனை வண்ணங்கள் நிறைந்த இறகுகள் பார்.",
+        "மயில் வனத்திற்கு அழகு சேர்க்கிறது.",
+        "குயிலின் நிறம் கறுப்பு.",
+        "மழைக்காலத்தில் மேகங்களின் சத்தத்தைக் கேட்டு அது ஆனந்தமாக தன் ஆட்டத்தை நமக்குக் காண்பிக்கிறது.",
+        "விதவிதமான வண்ணங்கள் நிறைந்த இறகுகளுடன் எவ்வளவு அழகாக ஆடுகிறது பார்."
+      ],
+      "matches": [
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          6,
+          1
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-character-excerpt",
+      "group_id": "docx-character",
+      "source_title": "Character and service",
+      "target_title": "Character and service",
+      "docx_paragraphs": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "scenario_tags": [
+        "docx_excerpt"
+      ],
+      "source_clauses": [
+        "The one who calls himself great is not said to be great in the world.",
+        "The people who call one as great is considered as a great person.",
+        "No one becomes great by attaining wealth and no person becomes great by dwelling in big palaces",
+        "To say truthfully, it is an easy job to become great by their good virtues and behaviour.",
+        "The one who possesses these virtues will get good name among the people.",
+        "An easy idea to become a great person is to do true service whole heartedly to the weak, poor and orphans."
+      ],
+      "target_clauses": [
+        "எவன் ஒருவன் தன்னைத்தானே உயர்ந்தவன் என்று சொல்லிக் கொள்கிறானோ கூறப்படமாட்டான்.",
+        "அவன் உலகத்தில் உயர்ந்தவன் மக்களால் எவன் என்று உயர்ந்தவன் என்று கூறப்படுகிறானோ அவனே உயர்ந்தவன் என்று கருதப்படுவான்",
+        "சொத்து இருப்பதால் ஒருவன் உயர்ந்தவனாவதில்லை மற்றும் மாளிகைகளில் வசிப்பதால் ஒருவன் உயர்ந்தவன் உயர்ந்த ஆவதில்லை",
+        "உண்மை என்னவென்றால் உயர்ந்த மனிதனாவதற்கு எளிமையான வழி, நல்லொழுக்கமும், நற்பண்புமேயாகும்.",
+        "எவன் ஒருவனுக்கு இவை இருக்கின்றதோ அவனே எப்பொழுதும் நற்பெயர் பெறுவான்.",
+        "ஒருவன் உயர்ந்த மனிதன் ஆகவேண்டுமானால் அதற்கான எளிமையான வழி முழு மனதுடன், பலவீனமானவர்கள், ஏழை மற்றும் அனாதைகளுக்கு சேவை புரிதலே ஆகும்"
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-character-missing-extra",
+      "group_id": "docx-character",
+      "source_title": "Character and service",
+      "target_title": "Character and service (missing-extra)",
+      "docx_paragraphs": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "scenario_tags": [
+        "docx_excerpt",
+        "controlled_variant",
+        "missing",
+        "extra"
+      ],
+      "source_clauses": [
+        "The one who calls himself great is not said to be great in the world.",
+        "The people who call one as great is considered as a great person.",
+        "No one becomes great by attaining wealth and no person becomes great by dwelling in big palaces",
+        "To say truthfully, it is an easy job to become great by their good virtues and behaviour.",
+        "The one who possesses these virtues will get good name among the people.",
+        "An easy idea to become a great person is to do true service whole heartedly to the weak, poor and orphans."
+      ],
+      "target_clauses": [
+        "எவன் ஒருவன் தன்னைத்தானே உயர்ந்தவன் என்று சொல்லிக் கொள்கிறானோ கூறப்படமாட்டான்.",
+        "அவன் உலகத்தில் உயர்ந்தவன் மக்களால் எவன் என்று உயர்ந்தவன் என்று கூறப்படுகிறானோ அவனே உயர்ந்தவன் என்று கருதப்படுவான்",
+        "சொத்து இருப்பதால் ஒருவன் உயர்ந்தவனாவதில்லை மற்றும் மாளிகைகளில் வசிப்பதால் ஒருவன் உயர்ந்தவன் உயர்ந்த ஆவதில்லை",
+        "நல்ல பழக்கங்களைப் பதிவு செய்ய ஒரு குறிப்பேடு வைத்திருங்கள்.",
+        "எவன் ஒருவனுக்கு இவை இருக்கின்றதோ அவனே எப்பொழுதும் நற்பெயர் பெறுவான்.",
+        "ஒருவன் உயர்ந்த மனிதன் ஆகவேண்டுமானால் அதற்கான எளிமையான வழி முழு மனதுடன், பலவீனமானவர்கள், ஏழை மற்றும் அனாதைகளுக்கு சேவை புரிதலே ஆகும்"
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "missing_source_clauses": [
+        4
+      ],
+      "extra_target_clauses": [
+        4
+      ],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-architecture-excerpt",
+      "group_id": "docx-architecture",
+      "source_title": "Architecture and the arts",
+      "target_title": "Architecture and the arts",
+      "docx_paragraphs": [
+        56,
+        57,
+        58,
+        59
+      ],
+      "scenario_tags": [
+        "docx_excerpt"
+      ],
+      "source_clauses": [
+        "Architecture is the art of constructing buildings.",
+        "Just like other arts have their Sastra architecture has its own Sastra.",
+        "The scholars of this Sastra are called as architects",
+        "Art is divided into two heads-fine art and useful art.",
+        "Architecture is the mixture of fine art and useful art.",
+        "Architecture that fulfils the residential needs of man it is a useful art, and when there is direction of beauty and attraction it comes under the group of fine art.",
+        "Thus, architecture is considered good when it is fulfilling the needs of comfortable living, has a proper manifestation of man's quest for beauty.",
+        "This can be understood in this way utility purpose should adequately be mixed with the beauty"
+      ],
+      "target_clauses": [
+        "வாஸ்து கலை என்பது கட்டிடங்கள் கட்டும் கலை",
+        "மற்ற கலைகளுக்கான சாஸ்திரம் இருப்பது போல கட்டடக்கலைக்கென ஒரு சாஸ்திரம் உள்ளது.",
+        "இந்த சாஸ்திரம் அறிந்தவர்களைக் கட்டிடக்கலைஞர் என்கிறோம்",
+        "கலைகளை இரண்டாகப் பிரிக்கலாம்.ஒன்று \"நுண்கலை\" மற்றது ''பயன்தரு கலை'.",
+        "கட்டிடக்கலை நுண்கலை மற்றும் பயன் தருகலை இரண்டும் கலந்ததாகும்.",
+        "கட்டிடக்கலை மனிதனின் உறைவிடத் தேவைகளை நிறைவு செய்யும் வகையில் பயன்தருகலை. அதில் அழகுணர்வும், கவர்ச்சியும், சேர்க்கப்படும் பொழுது அது நுண்கலை நிலையை பெற்றுவிடுகிறது.",
+        "இவ்வாறு கட்டிடக்கலை உணர்வையும் அத்துடன் பொருத்தமாக இணைக்கின்ற பொழுதுதான் சிறந்ததாகக் கருதப்படுகிறது.",
+        "பயன்பாட்டை முழுமையாகக் காத்து நிறைவேற்றும் செயலிலேயே அழகும் இயல்பாகத் தோன்றுவது என்று இதை விளக்கலாம்."
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
+      "fact_changes": []
+    },
+    {
+      "case_id": "docx-coexistence-excerpt",
+      "group_id": "docx-coexistence",
+      "source_title": "Coexistence and atomic energy",
+      "target_title": "Coexistence and atomic energy",
+      "docx_paragraphs": [
+        60,
+        61
+      ],
+      "scenario_tags": [
+        "docx_excerpt"
+      ],
+      "source_clauses": [
+        "Till recent years there was great mutual tension between Russia and America.",
+        "But now both the countries have known the strength of each other and have realized that no such method would be favourable to any of them by which the other should be destroyed and it can escape the destruction itself.",
+        "So, there can be seen now sincere efforts on both sides to reach an agreement, and it is expected that both will accept the principle of co-existence and the atomic power will be used only for human welfare"
+      ],
+      "target_clauses": [
+        "சில ஆண்டுகளுக்கு முன்புவரை ரஷ்யா மற்றும் அமெரிக்கா இடையே மாறுபாடு கடுமையாகவிருந்தது.",
+        "இப்பொழுது இரண்டு நாடுகளும் ஒன்றின் வலிமையை மற்றது உணர்ந்து கொண்டு பிறரை அழிக்கும் ஆற்றல் உள்ளதேயன்றி தம்மை அழிவினின்றி காத்துக் கொள்ளும் வழி எந்தப் பக்கத்திலும் இல்லை என்பதை அவை அறிந்துள்ளன.",
+        "ஆகவே இப்போது இருதரப்பிலும் உடன்பாடுக்கான உண்மை முயற்சிகள் மேற்கொள்ளும் நிலை காணப்படுகிறது. உள்ளன. மேலும் இரண்டு குழுக்களும் கூடி வாழும் கொள்கையை ஏற்று பரமணு சக்தியை மனிதகுல நலனிற்கும், மகிழ்ச்சிக்கும் பயன்படுத்துவார்கள் என்ற நம்பிக்கை ஏற்பட்டுள்ளது."
+      ],
+      "matches": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ]
+      ],
+      "missing_source_clauses": [],
+      "extra_target_clauses": [],
       "fact_changes": []
     }
   ]

@@ -11,7 +11,7 @@ import { ArthEquityView } from '@/components/equity/ArthEquityView';
 import { ArthRightsView } from '@/components/rights/ArthRightsView';
 
 import { PrintReportView } from '@/components/report/PrintReportView';
-import { Button, Card, CardContent } from '@/components/ui/primitives';
+import { Button, Card, CardContent, InfoHelp } from '@/components/ui/primitives';
 import { DEMO_FIXTURES, type DemoFixture } from '@/data/fixtures';
 import {
   ApiClientError,
@@ -32,6 +32,7 @@ import type {
 const INITIAL_FIXTURE = DEMO_FIXTURES[0];
 
 export function App() {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [operatingMode, setOperatingMode] = useState<OperatingMode>('demo');
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('audit');
   const [selectedFixtureId, setSelectedFixtureId] = useState<string | null>(
@@ -46,7 +47,7 @@ export function App() {
     Record<string, ReviewDisposition>
   >({});
 
-  const [isWorkspaceCollapsed, setIsWorkspaceCollapsed] = useState(false);
+  const [isWorkspaceCollapsed, setIsWorkspaceCollapsed] = useState(true);
   const [isAuditing, setIsAuditing] = useState(false);
   const [uploadingSide, setUploadingSide] = useState<
     'source' | 'target' | null
@@ -266,13 +267,15 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className={'min-h-screen bg-canvas text-ink' + (isSidebarOpen ? '' : ' sidebar-collapsed')}>
       <TopNav
+        isSidebarOpen={isSidebarOpen}
+        onToggleSidebar={() => setIsSidebarOpen(open => !open)}
         sample={isEditorModifiedFromFixture ? null : selectedFixtureId}
         loadSample={(fixture) => {
           handleSelectFixture(fixture);
           setActiveTab('audit');
-          setIsWorkspaceCollapsed(false);
+          setIsWorkspaceCollapsed(operatingMode === 'demo');
           document.documentElement.scrollTop = 0;
         }}
         operatingMode={operatingMode}
@@ -283,24 +286,30 @@ export function App() {
         onTabChange={(tab) => {
           setActiveTab(tab);
           document.documentElement.scrollTop = 0;
-          setIsWorkspaceCollapsed(
-            Boolean(result) && (tab === 'equity' || tab === 'rights'),
-          );
+          setIsWorkspaceCollapsed(Boolean(result));
         }}
         hasResult={result !== null}
         onPrintReport={handlePrintReport}
       />
 
       <main className={'page space-y-5 view-' + activeTab}>
-        {/* Explicit Demo vs Live Banner */}
-        {operatingMode === 'demo' ? (
-          <div className="mode-note no-print" role="status">
-            <span className="sr-only">
-              DEMO MODE — LABELLED SYNTHETIC FIXTURES
-            </span>{' '}
-            Precomputed sample
+        <div className="workspace-heading no-print">
+          <div>
+            <span className="eyebrow">MULTILINGUAL DOCUMENT REVIEW</span>
+            <div className="heading-title-row">
+              <h1>{activeTab === 'audit' ? 'Document review' : activeTab === 'equity' ? 'Language equity' : activeTab === 'rights' ? 'Citizen impact' : activeTab === 'lab' ? 'Research & benchmarks' : 'Evidence report'}{activeTab === 'lab' && <InfoHelp label="Research and evaluation">Compares lexical baseline, Param 2 embedding-only cutoff, and hybrid Param 2 + deterministic verification rules on held-out labelled cases.</InfoHelp>}</h1>
+              {operatingMode === 'demo' && (
+                <span className="sample-badge" role="status">
+                  <span className="sr-only">DEMO MODE — LABELLED SYNTHETIC FIXTURES </span>
+                  Precomputed sample
+                </span>
+              )}
+            </div>
           </div>
-        ) : (
+          <span className="workspace-status">{result ? 'Ready for review' : 'Prepare documents'}</span>
+        </div>
+        {/* Explicit Demo vs Live Banner */}
+        {operatingMode === 'live' && (
           <div role="status" className="live-note no-print text-sm">
             <div>
               <span className="font-semibold">LIVE API MODE:</span> Endpoint{' '}
@@ -398,25 +407,24 @@ export function App() {
           />
         )}
 
-        {result && ['audit', 'equity', 'rights'].includes(activeTab) && (
-          <h2 className="section-title">
-            {activeTab === 'audit'
-              ? 'Audit findings'
-              : activeTab === 'equity'
-                ? 'Language equity'
-                : 'Potential citizen impact'}
-          </h2>
-        )}
-
         {/* Result Warnings Banner (when response carries warnings) */}
         {result &&
           result.warnings.length > 0 &&
           activeTab !== 'lab' &&
           activeTab !== 'report' && (
-            <details className="notices no-print text-xs text-muted" open={operatingMode === 'live'}>
-              <summary>{operatingMode === 'live' ? 'Audit warnings' : 'About this sample'}</summary>
-              {result.warnings.map((warning, i) => <p key={i}>{warning}</p>)}
-            </details>
+            operatingMode === 'demo' ? (
+              <div className="sample-info no-print">
+                <span>About this sample</span>
+                <InfoHelp label="This sample">
+                  {result.warnings.map((warning, i) => <span className="sample-info-item" key={i}>{warning}</span>)}
+                </InfoHelp>
+              </div>
+            ) : (
+              <details className="notices no-print text-xs text-muted" open>
+                <summary>Audit warnings</summary>
+                {result.warnings.map((warning, i) => <p key={i}>{warning}</p>)}
+              </details>
+            )
           )}
 
         {/* Capability Views */}

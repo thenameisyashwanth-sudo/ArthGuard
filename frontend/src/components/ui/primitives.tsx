@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -49,6 +49,43 @@ export function CardContent({
 
 export function Metadata({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
   return <span className={cn('metadata', className)} {...props} />;
+}
+
+export function InfoHelp({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const id = React.useId();
+  const container = React.useRef<HTMLSpanElement>(null);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setOpen(false); trigger.current?.focus(); }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  return <span className="info-help no-print" ref={container}
+    onMouseEnter={() => setOpen(true)}
+    onMouseLeave={() => setOpen(false)}
+    onFocus={() => setOpen(true)}
+    onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+    }}>
+    <button ref={trigger} type="button" className="info-trigger" aria-label={`About ${label}`}
+      aria-expanded={open} aria-controls={id} onClick={() => setOpen(true)}>
+      <Info size={14} aria-hidden="true" />
+    </button>
+    <span id={id} hidden={!open} className="info-content" role="region" aria-label={label}>
+      <strong>{label}</strong><span>{children}</span>
+    </span>
+  </span>;
 }
 
 export function Button({

@@ -4,6 +4,7 @@ import {
   CardContent,
   CardHeader,
   Metadata,
+  InfoHelp,
 } from '@/components/ui/primitives';
 import { cn, formatSimilarity } from '@/lib/utils';
 import type { AlignmentRow, Clause } from '@/types/api';
@@ -84,10 +85,10 @@ export function SimilarityHeatmap({
           <h3 className="text-base font-semibold text-ink">
             Semantic Similarity Matrix ({sourceClauses.length} ×{' '}
             {targetClauses.length})
+            <InfoHelp label="Cosine similarity">Cosine similarity ranges from -1 to 1 and measures proximity between Param 2 embeddings.</InfoHelp>
           </h3>
           <p className="text-xs text-muted">
-            Cosine similarity in [-1, 1] from Param 2 embeddings. High
-            similarity does not certify factual or numerical equivalence.
+            High similarity does not certify factual or numerical equivalence.
           </p>
         </div>
 

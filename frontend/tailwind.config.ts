@@ -6,10 +6,10 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter"', '"Noto Sans Tamil"', 'system-ui', 'sans-serif'],
-        serif: ['"Inter"', '"Noto Serif Tamil"', 'Georgia', 'serif'],
+        sans: ['"DM Sans"', '"Noto Sans Tamil"', 'system-ui', 'sans-serif'],
+        serif: ['"DM Sans"', '"Noto Sans Tamil"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-        tamil: ['"Noto Sans Tamil"', '"IBM Plex Sans"', 'sans-serif'],
+        tamil: ['"Noto Sans Tamil"', '"Nirmala UI"', 'sans-serif'],
       },
       colors: {
         canvas: '#F7F8F8',

@@ -4,6 +4,62 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 
 describe('ArthGuard V2 Workspace', () => {
+  it('collapses the sidebar, expands the workspace, and restores navigation with focus', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'ArthEquity' }));
+    await user.click(screen.getByRole('button', { name: 'Close sidebar' }));
+    expect(screen.queryByRole('complementary', { name: 'Workspace sidebar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main').parentElement).toHaveClass('sidebar-collapsed');
+    const reopen = screen.getByRole('button', { name: 'Open sidebar' });
+    expect(reopen).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1, name: 'Language equity' })).toBeVisible();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('complementary', { name: 'Workspace sidebar' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close sidebar' })).toHaveFocus();
+    expect(screen.getByRole('main').parentElement).not.toHaveClass('sidebar-collapsed');
+    expect(screen.getByRole('button', { name: 'ArthEquity' })).toHaveAttribute('aria-current', 'page');
+  });
+  it('shows contextual help on hover and hides it when the pointer leaves', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const help = screen.getByRole('button', { name: 'About Matched clauses' });
+    await user.hover(help);
+    expect(screen.getByRole('region', { name: 'Matched clauses' })).toBeVisible();
+    await user.unhover(help);
+    expect(screen.queryByRole('region', { name: 'Matched clauses' })).not.toBeInTheDocument();
+  });
+  it('opens contextual help by keyboard and dismisses it with Escape or an outside click', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const help = screen.getByRole('button', { name: 'About Matched clauses' });
+    expect(help).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Matched clauses' })).not.toBeInTheDocument();
+    help.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('region', { name: 'Matched clauses' })).toHaveTextContent('A match may still contain different amounts');
+    await user.keyboard('{Escape}');
+    expect(help).toHaveFocus();
+    expect(help).toHaveAttribute('aria-expanded', 'false');
+    await user.click(help);
+    await user.click(screen.getByRole('heading', { name: 'Document review', level: 1 }));
+    expect(help).toHaveAttribute('aria-expanded', 'false');
+  });
+  it('filters evidence through the visual priority cards and toggles back', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const priority = screen.getByRole('button', { name: /High priority.*rows/i });
+    expect(priority).toHaveAttribute('aria-pressed', 'false');
+    await user.click(priority);
+    expect(priority).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Filter by severity')).toHaveValue('high');
+
+    await user.click(priority);
+    expect(priority).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('Filter by severity')).toHaveValue('all');
+    expect(screen.getByRole('img', { name: '0% of evidence rows reviewed' })).toBeInTheDocument();
+  });
   beforeEach(() => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response('Not found', { status: 404 }),

@@ -10,9 +10,14 @@ import {
   Loader2,
   ArrowRight,
   RotateCcw,
+  FileDiff,
+  FileText,
+  Languages,
+  Lightbulb,
 } from 'lucide-react';
 import {
   Metadata,
+  InfoHelp,
   Button,
   Card,
   CardContent,
@@ -59,9 +64,7 @@ export function DocumentWorkspace({
   onToggleCollapse,
   onClearTexts,
 }: DocumentWorkspaceProps) {
-  const [showProvenance, setShowProvenance] = useState(
-    request.document_type === 'wikipedia',
-  );
+  const [showProvenance, setShowProvenance] = useState(false);
   const sourceFileRef = useRef<HTMLInputElement | null>(null);
   const targetFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -78,9 +81,6 @@ export function DocumentWorkspace({
       ...prev,
       document_type: nextMode,
     }));
-    if (nextMode === 'wikipedia') {
-      setShowProvenance(true);
-    }
   };
 
   const handleSwapLanguages = () => {
@@ -121,6 +121,7 @@ export function DocumentWorkspace({
     >
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <div className="intro">
+          <span className="comparison-icon" aria-hidden="true"><FileDiff size={22} /></span>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold text-ink">
               {isCollapsed
@@ -128,15 +129,13 @@ export function DocumentWorkspace({
                 : documentType === 'wikipedia'
                   ? 'Compare articles'
                   : 'Compare documents'}
+              {!isCollapsed && <InfoHelp label="Document comparison">{modeMeta.description}</InfoHelp>}
             </h2>
-            {isCollapsed && (
               <Metadata>
                 {request.source_language.toUpperCase()} →{' '}
                 {request.target_language.toUpperCase()}
               </Metadata>
-            )}
           </div>
-          <p className="text-xs text-muted">{modeMeta.description}</p>
         </div>
 
         {hasResult && (
@@ -241,14 +240,14 @@ export function DocumentWorkspace({
                 <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </div>
-            <div className="editor">
+            <div className="editor reference-editor">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <label
                     htmlFor="source-text-input"
                     className="text-sm font-semibold text-ink"
                   >
-                    Reference{' '}
+                    <FileText size={16} aria-hidden="true" />Reference{' '}
                     <span className="sr-only">
                       {LANGUAGE_LABELS[request.source_language]}
                     </span>
@@ -341,14 +340,14 @@ export function DocumentWorkspace({
             </div>
 
             {/* Target */}
-            <div className="editor">
+            <div className="editor target-editor">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <label
                     htmlFor="target-text-input"
                     className="text-sm font-semibold text-ink"
                   >
-                    Target{' '}
+                    <Languages size={16} aria-hidden="true" />Target{' '}
                     <span className="sr-only">
                       {LANGUAGE_LABELS[request.target_language]}
                     </span>
@@ -441,12 +440,16 @@ export function DocumentWorkspace({
             </div>
           </div>
 
-          <p className="input-help text-muted text-xs">
+          <div className="document-input-tip">
+          <Lightbulb size={17} aria-hidden="true" />
+          <p className="text-xs">
+            <strong>Tip:</strong>{' '}
             Use ## for section headings.{' '}
             {operatingMode === 'live'
               ? 'Upload selectable-text PDFs up to 5 MB.'
               : 'Use Live API for custom text or PDFs up to 5 MB.'}
           </p>
+          </div>
           <div className="provenance">
             <button
               type="button"
@@ -568,10 +571,7 @@ export function DocumentWorkspace({
           </div>
 
 
-          <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted">{modeMeta.disclaimer}</p>
-
-          </div>
+          <p className="comparison-guidance text-xs text-muted">{modeMeta.disclaimer}</p>
         </CardContent>
       )}
     </Card>

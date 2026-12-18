@@ -1,5 +1,5 @@
 import { EvidencePair } from '@/components/ui/EvidencePair';
-import { Printer } from 'lucide-react';
+import { Printer, Files, Flag, CheckCheck } from 'lucide-react';
 import { Disclosure, Metadata, Button } from '@/components/ui/primitives';
 import {
   getRowKey,
@@ -43,19 +43,19 @@ export function PrintReportView({
   const targetUrl = result.target_url ?? request.target_url;
   const sourceRev = result.source_revision ?? request.source_revision;
   const targetRev = result.target_revision ?? request.target_revision;
+  const reviewedCount = result.alignments.filter((row, index) => {
+    const disposition = dispositions[getRowKey(row, index)];
+    return disposition === 'confirmed' || disposition === 'dismissed';
+  }).length;
+  const findingCount = result.alignments.reduce((count, row) => count + row.findings.length, 0);
 
   return (
-    <div className="space-y-5">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 ">
-        <div>
-          <h2 className="text-base font-semibold text-ink">
-            Evidence report
-          </h2>
-          <p className="text-xs text-muted">
-            Includes document provenance, coverage metrics, original
-            side-by-side evidence, reviewer dispositions, and system
-            limitations.
-          </p>
+    <div className="report-view space-y-5">
+      <div className="report-toolbar no-print">
+        <div className="report-overview">
+          <span><Files size={17} aria-hidden="true" /><strong>{result.alignments.length}</strong>Evidence rows</span>
+          <span><Flag size={17} aria-hidden="true" /><strong>{findingCount}</strong>Findings</span>
+          <span><CheckCheck size={17} aria-hidden="true" /><strong>{reviewedCount}</strong>Reviewed</span>
         </div>
         <Button variant="primary" onClick={onPrint}>
           <Printer className="h-4 w-4" aria-hidden="true" />
@@ -71,7 +71,7 @@ export function PrintReportView({
               <p className="text-xs text-muted">
                 ArthGuard   /   Evidence dossier
               </p>
-              <h1 className="mt-1 text-2xl font-semibold text-ink">
+              <h1 className="hidden print:block mt-1 text-2xl font-semibold text-ink">
                 {modeMeta.label} Audit Report
               </h1>
             </div>
@@ -94,7 +94,7 @@ export function PrintReportView({
 
         {/* Provenance Table */}
         <Disclosure className="chapter" title="1. Document Provenance">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="report-provenance grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className=" text-xs">
               <div className="font-semibold text-ink">
                 Reference ({LANGUAGE_LABELS[result.source_language]})
@@ -132,12 +132,13 @@ export function PrintReportView({
 
         {/* Coverage Summary */}
         <Disclosure className="chapter" title="2. Directional coverage estimates" initial>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="report-coverage grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className=" text-xs">
               <div className="text-muted">Language Equity Index</div>
               <div className="mt-0.5 text-lg font-semibold text-ink">
                 {formatPct(result.coverage.reference_pct)}
               </div>
+              {result.coverage.reference_pct != null && <meter className="no-print" min={0} max={100} value={result.coverage.reference_pct} aria-label="Reference coverage" />}
               <div className="text-xs text-muted">
                 {result.coverage.matched_count}/{result.coverage.source_total}
               </div>
@@ -147,6 +148,7 @@ export function PrintReportView({
               <div className="mt-0.5 text-lg font-semibold text-ink">
                 {formatPct(result.coverage.target_pct)}
               </div>
+              {result.coverage.target_pct != null && <meter className="no-print" min={0} max={100} value={result.coverage.target_pct} aria-label="Target coverage" />}
               <div className="text-xs text-muted">
                 {result.coverage.matched_count}/{result.coverage.target_total}
               </div>
@@ -225,7 +227,7 @@ export function PrintReportView({
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-muted">
+                    <span className={'report-disposition text-xs text-muted ' + disp}>
                       Reviewer: {disp}
                     </span>
                   </div>

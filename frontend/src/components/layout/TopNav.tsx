@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
 import {
+  PanelLeftClose,
+  PanelLeftOpen,
   Activity,
   ScanText,
   ChartNoAxesCombined,
@@ -18,6 +21,8 @@ import { cn } from '@/lib/utils';
 import { DEMO_FIXTURES, type DemoFixture } from '@/data/fixtures';
 
 interface TopNavProps {
+  isSidebarOpen: boolean;
+  onToggleSidebar: () => void;
   sample: string | null;
   loadSample: (fixture: DemoFixture) => void;
   operatingMode: OperatingMode;
@@ -39,6 +44,8 @@ const TABS: Array<{ id: WorkspaceTab; label: string; short: string }> = [
 ];
 
 export function TopNav({
+  isSidebarOpen,
+  onToggleSidebar,
   sample,
   loadSample,
   operatingMode,
@@ -50,9 +57,17 @@ export function TopNav({
   hasResult,
   onPrintReport,
 }: TopNavProps) {
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
+  const previousOpen = useRef(isSidebarOpen);
+  useEffect(() => {
+    if (previousOpen.current !== isSidebarOpen) {
+      sidebarToggle.current?.focus();
+      previousOpen.current = isSidebarOpen;
+    }
+  }, [isSidebarOpen]);
   return (
     <header className="shell no-print">
-      <aside>
+      <aside id="workspace-sidebar" aria-label="Workspace sidebar" hidden={!isSidebarOpen}>
         <div className="brand">
           <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
             <path fill="currentColor" d="M0 28 12 4h6L6 28zm10 0L20 8l12 20h-7l-5-9-4 9z" />
@@ -113,8 +128,15 @@ export function TopNav({
           Multilingual embeddings<br /><strong>BharatGen Param 2</strong>
         </div>
       </aside>
+      <div className="topbar">
       <div className="topline">
-        <strong>Workspace <span>/</span> {TABS.find((t) => t.id === activeTab)?.label}</strong>
+        <div className="workspace-breadcrumb">
+          <button ref={sidebarToggle} type="button" className="sidebar-open" aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-controls="workspace-sidebar" aria-expanded={isSidebarOpen} title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} onClick={onToggleSidebar}>
+            {isSidebarOpen ? <PanelLeftClose size={19} aria-hidden="true" /> : <PanelLeftOpen size={19} aria-hidden="true" />}
+          </button>
+          <strong>Workspace <span>/</span> {TABS.find((t) => t.id === activeTab)?.label}</strong>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -192,6 +214,7 @@ export function TopNav({
             <span className="hidden sm:inline">Print Report</span>
           </Button>
         </div>
+      </div>
       </div>
     </header>
   );
